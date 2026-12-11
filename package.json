@@ -1,0 +1,57 @@
+{
+    "name": "movies-project-backend",
+    "version": "1.0.0",
+    "description": "Movies project for the Collage of Management AI Agentic Full Stack Development course.",
+    "scripts": {
+        "build": "tsc",
+        "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+        "start": "node dist/index.js",
+        "test": "jest --passWithNoTests",
+        "test:watch": "jest --watch",
+        "test:coverage": "jest --coverage",
+        "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+        "lint": "eslint . --ext .ts",
+        "lint:fix": "eslint . --ext .ts --fix"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/orgilboa818/Movies-Project-Backend.git"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "type": "commonjs",
+    "bugs": {
+        "url": "https://github.com/orgilboa818/Movies-Project-Backend/issues"
+    },
+    "homepage": "https://github.com/orgilboa818/Movies-Project-Backend#readme",
+    "devDependencies": {
+        "@types/bcryptjs": "^2.4.6",
+        "@types/express": "^5.0.6",
+        "@types/jest": "^30.0.0",
+        "@types/jsonwebtoken": "^9.0.10",
+        "@types/node": "^26.6.12",
+        "@types/supertest": "^7.2.1",
+        "@types/swagger-ui-express": "^4.1.8",
+        "@typescript-eslint/eslint-plugin": "^8.75.0",
+        "@typescript-eslint/parser": "^8.75.0",
+        "eslint": "^10.17.0",
+        "jest": "^30.5.2",
+        "mongodb-memory-server": "^12.0.0",
+        "nodemon": "^3.1.14",
+        "supertest": "^7.3.2",
+        "ts-jest": "^29.4.15",
+        "ts-node-dev": "^2.0.0",
+        "typescript": "^6.0.3",
+        "typescript-eslint": "^8.75.0"
+    },
+    "dependencies": {
+        "bcryptjs": "^3.0.3",
+        "dotenv": "^18.0.10",
+        "express": "^5.3.0",
+        "jsonwebtoken": "^9.0.3",
+        "mongoose": "^9.13.4",
+        "swagger-ui-express": "^5.0.1"
+    },
+    "main": "dist/index.js"
+}
