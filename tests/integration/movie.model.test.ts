@@ -13,7 +13,7 @@ function validMovieData(createdBy: Types.ObjectId) {
   return {
     title: '  Dune  ',
     releaseYear: 2021,
-    genre: 'Sci-Fi',
+    genre: ['Sci-Fi', 'Adventure'],
     director: 'Denis Villeneuve',
     cast: ['Timothee Chalamet', 'Zendaya'],
     description: 'Paul Atreides travels to Arrakis.',
@@ -30,7 +30,7 @@ describe('Movie Model Integration Tests', () => {
     expect(movie.id).toBe(movie._id.toString());
     expect(movie.title).toBe('Dune');
     expect(movie.releaseYear).toBe(2021);
-    expect(movie.genre).toBe('Sci-Fi');
+    expect(movie.genre).toEqual(['Sci-Fi', 'Adventure']);
     expect(movie.director).toBe('Denis Villeneuve');
     expect(movie.cast).toEqual(['Timothee Chalamet', 'Zendaya']);
     expect(movie.description).toBe('Paul Atreides travels to Arrakis.');
@@ -68,6 +68,13 @@ describe('Movie Model Integration Tests', () => {
       });
     },
   );
+
+  it('requires a non-empty genre', async () => {
+    const createdBy = await createUser('emptygenre');
+    await expect(
+      new Movie({ ...validMovieData(createdBy), genre: [] }).save(),
+    ).rejects.toMatchObject({ name: 'ValidationError', errors: { genre: expect.anything() } });
+  });
 
   it('requires a non-empty cast', async () => {
     const createdBy = await createUser('emptycast');

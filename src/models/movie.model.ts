@@ -3,7 +3,7 @@ import { Document, Schema, Types, model } from 'mongoose';
 export interface IMovie extends Document {
   title: string;
   releaseYear: number;
-  genre: string;
+  genre: string[];
   director: string;
   cast: string[];
   description: string;
@@ -35,10 +35,20 @@ const movieSchema = new Schema<IMovie>(
       },
     },
     genre: {
-      type: String,
+      type: [
+        {
+          type: String,
+          required: true,
+          trim: true,
+          maxlength: 50,
+        },
+      ],
       required: true,
-      trim: true,
-      maxlength: 50,
+      validate: {
+        validator: (genres: string[]): boolean =>
+          genres.length > 0 && genres.every((g) => g.trim().length > 0),
+        message: 'A movie must list at least one genre.',
+      },
     },
     director: {
       type: String,

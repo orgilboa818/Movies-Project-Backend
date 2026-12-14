@@ -16,7 +16,7 @@ function toMovieResponse(movie: IMovie): MovieResponse {
     id: movie._id.toString(),
     title: movie.title,
     releaseYear: movie.releaseYear,
-    genre: movie.genre,
+    genre: [...movie.genre],
     director: movie.director,
     cast: [...movie.cast],
     description: movie.description,

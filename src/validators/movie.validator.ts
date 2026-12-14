@@ -24,7 +24,7 @@ function movieRules(required: boolean): Record<string, FieldValidator<unknown>> 
       min: EARLIEST_FILM_YEAR,
       max: () => new Date().getFullYear() + 1,
     }),
-    genre: stringField({ label: 'genre', required, max: GENRE_MAX }),
+    genre: stringArrayField({ label: 'genre', required, minItems: 1, maxItemLength: GENRE_MAX }),
     director: stringField({ label: 'director', required, max: DIRECTOR_MAX }),
     cast: stringArrayField({ label: 'cast', required, minItems: 1, maxItemLength: CAST_MEMBER_MAX }),
     description: stringField({ label: 'description', required, max: DESCRIPTION_MAX }),

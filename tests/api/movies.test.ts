@@ -6,7 +6,7 @@ import { Types } from "mongoose";
 const validMovie = {
   title: "Dune",
   releaseYear: 2021,
-  genre: "Sci-Fi",
+  genre: ["Sci-Fi", "Adventure"],
   director: "Denis Villeneuve",
   cast: ["Timothee Chalamet", "Zendaya"],
   description: "Paul Atreides travels to Arrakis.",
@@ -81,7 +81,7 @@ describe("Movies API", () => {
       await request(app)
         .post("/api/movies")
         .set("Authorization", `Bearer ${creator.token}`)
-        .send({ ...validMovie, title: "Arrival", genre: "Drama" });
+        .send({ ...validMovie, title: "Arrival", genre: ["Drama"] });
 
       const all = await request(app).get("/api/movies");
       expect(all.status).toBe(200);
@@ -126,7 +126,7 @@ describe("Movies API", () => {
       expect(movie.id).toBeDefined();
       expect(movie.title).toBe("Dune");
       expect(movie.releaseYear).toBe(2021);
-      expect(movie.genre).toBe("Sci-Fi");
+      expect(movie.genre).toEqual(["Sci-Fi", "Adventure"]);
       expect(movie.director).toBe("Denis Villeneuve");
       expect(movie.cast).toEqual(["Timothee Chalamet", "Zendaya"]);
       expect(movie.description).toBe("Paul Atreides travels to Arrakis.");
@@ -157,6 +157,9 @@ describe("Movies API", () => {
         { ...validMovie, releaseYear: 1800 },
       ],
       ["non-integer releaseYear", { ...validMovie, releaseYear: 2021.5 }],
+      ["empty genre", { ...validMovie, genre: [] }],
+      ["genre with blank item", { ...validMovie, genre: ["  "] }],
+      ["non-array genre", { ...validMovie, genre: "Sci-Fi" }],
       ["empty cast", { ...validMovie, cast: [] }],
       ["cast with blank member", { ...validMovie, cast: ["  "] }],
       ["missing description", { ...validMovie, description: undefined }],
@@ -290,11 +293,11 @@ describe("Movies API", () => {
       const res = await request(app)
         .patch(`/api/movies/${movieId}`)
         .set("Authorization", `Bearer ${editor.token}`)
-        .send({ title: "Dune (Director's Cut)", genre: "Epic Sci-Fi" });
+        .send({ title: "Dune (Director's Cut)", genre: ["Epic Sci-Fi"] });
 
       expect(res.status).toBe(200);
       expect(res.body.movie.title).toContain("Director");
-      expect(res.body.movie.genre).toBe("Epic Sci-Fi");
+      expect(res.body.movie.genre).toEqual(["Epic Sci-Fi"]);
       expect(res.body.movie.createdBy).toBe(creator.id);
       expect(res.body.movie.director).toBe("Denis Villeneuve");
       expect(res.body.movie.releaseYear).toBe(2021);
@@ -306,7 +309,7 @@ describe("Movies API", () => {
       expect(editsRes.body.edits[0].userId).toBeUndefined();
       expect(editsRes.body.edits[0].change).toMatchObject({
         title: "Dune (Director's Cut)",
-        genre: "Epic Sci-Fi",
+        genre: ["Epic Sci-Fi"],
       });
       expect(editsRes.body.edits[0].timestamp).toBeDefined();
     });

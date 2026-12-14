@@ -29,6 +29,10 @@ describe("Swagger / OpenAPI spec", () => {
     expect(schemas.Movie.properties.releaseYear).toMatchObject({
       type: "number",
     });
+    expect(schemas.Movie.properties.genre).toMatchObject({
+      type: "array",
+      items: { type: "string" },
+    });
     expect(schemas.Movie.properties.cast).toMatchObject({
       type: "array",
       items: { type: "string" },

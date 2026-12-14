@@ -5,7 +5,7 @@ import { PaginationMeta } from './pagination.types';
 export interface CreateMovieInput {
   title: string;
   releaseYear: number;
-  genre: string;
+  genre: string[];
   director: string;
   cast: string[];
   description: string;

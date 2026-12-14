@@ -2,7 +2,7 @@ export interface MovieResponse {
   id: string;
   title: string;
   releaseYear: number;
-  genre: string;
+  genre: string[];
   director: string;
   cast: string[];
   description: string;
