@@ -12,11 +12,6 @@ export class AuthController {
         ...result,
       });
     } catch (error: unknown) {
-      const err = error as Error;
-      if (err.message === 'Username already exists') {
-        res.status(StatusCodes.CONFLICT).json({ error: err.message });
-        return;
-      }
       next(error);
     }
   }
@@ -30,11 +25,6 @@ export class AuthController {
         ...result,
       });
     } catch (error: unknown) {
-      const err = error as Error;
-      if (err.message === 'Invalid username or password') {
-        res.status(StatusCodes.UNAUTHORIZED).json({ error: err.message });
-        return;
-      }
       next(error);
     }
   }
@@ -48,11 +38,6 @@ export class AuthController {
         ...result,
       });
     } catch (error: unknown) {
-      const err = error as Error;
-      if (err.message === 'Invalid or expired refresh token') {
-        res.status(StatusCodes.UNAUTHORIZED).json({ error: err.message });
-        return;
-      }
       next(error);
     }
   }

@@ -21,19 +21,17 @@ const movieSchema = new Schema<IMovie>(
       required: true,
       trim: true,
       maxlength: 200,
-      alias: 'name',
       index: true,
     },
     releaseYear: {
       type: Number,
       required: true,
       min: EARLIEST_FILM_YEAR,
-      // Allow next year's releases announced ahead of time, nothing further.
-      max: new Date().getFullYear() + 1,
-      index: true,
       validate: {
-        validator: (year: number): boolean => Number.isInteger(year),
-        message: 'Release year must be a whole year.',
+        // Allow next year's releases announced ahead of time, nothing further.
+        validator: (year: number): boolean =>
+          Number.isInteger(year) && year <= new Date().getFullYear() + 1,
+        message: 'Release year must be a whole year no later than next year.',
       },
     },
     genre: {
@@ -41,7 +39,6 @@ const movieSchema = new Schema<IMovie>(
       required: true,
       trim: true,
       maxlength: 50,
-      index: true,
     },
     director: {
       type: String,
@@ -59,7 +56,6 @@ const movieSchema = new Schema<IMovie>(
         },
       ],
       required: true,
-      alias: 'actors',
       validate: {
         validator: (cast: string[]): boolean =>
           cast.length > 0 && cast.every((actor) => actor.trim().length > 0),
@@ -77,6 +73,7 @@ const movieSchema = new Schema<IMovie>(
       ref: 'User',
       required: true,
       index: true,
+      immutable: true,
     },
   },
   {
@@ -86,3 +83,4 @@ const movieSchema = new Schema<IMovie>(
 );
 
 export const Movie = model<IMovie>('Movie', movieSchema);
+

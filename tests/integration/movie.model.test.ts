@@ -1,6 +1,7 @@
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import { Movie } from '../../src/models/movie.model';
+import { MovieEdit } from '../../src/models/movieEdit.model';
 import { User } from '../../src/models/user.model';
 
 async function createUser(username = 'creator'): Promise<Types.ObjectId> {
@@ -36,21 +37,6 @@ describe('Movie Model Integration Tests', () => {
     expect(movie.createdBy).toEqual(createdBy);
     expect(movie.createdAt).toBeInstanceOf(Date);
     expect(movie.updatedAt).toBeInstanceOf(Date);
-  });
-
-  it('accepts name/actors aliases for title/cast', async () => {
-    const createdBy = await createUser('aliascreator');
-    const data = validMovieData(createdBy) as unknown as Record<string, unknown>;
-    const title = data.title;
-    const cast = data.cast;
-    delete data.title;
-    delete data.cast;
-    data.name = title;
-    data.actors = cast;
-
-    const movie = await new Movie(data).save();
-    expect(movie.title).toBe('Dune');
-    expect(movie.cast).toEqual(['Timothee Chalamet', 'Zendaya']);
   });
 
   it('populates the details of the user who created the movie', async () => {
@@ -103,6 +89,36 @@ describe('Movie Model Integration Tests', () => {
     },
   );
 
+  it('evaluates maximum releaseYear dynamically based on the current year', async () => {
+    const createdBy = await createUser('dynamicyear');
+    const yearSpy = jest.spyOn(Date.prototype, 'getFullYear').mockReturnValue(2035);
+    try {
+      const validFuture = await new Movie({ ...validMovieData(createdBy), releaseYear: 2036 }).save();
+      expect(validFuture.releaseYear).toBe(2036);
+
+      await expect(
+        new Movie({ ...validMovieData(createdBy), releaseYear: 2037 }).save(),
+      ).rejects.toMatchObject({
+        name: 'ValidationError',
+        errors: { releaseYear: expect.anything() },
+      });
+    } finally {
+      yearSpy.mockRestore();
+    }
+  });
+
+  it('ignores attempts to change createdBy after creation (immutable)', async () => {
+    const creator = await createUser('immutablecreator');
+    const other = await createUser('otheruser');
+    const movie = await new Movie(validMovieData(creator)).save();
+
+    movie.createdBy = other;
+    await movie.save();
+
+    const reloaded = await Movie.findById(movie._id).exec();
+    expect(reloaded?.createdBy).toEqual(creator);
+  });
+
   it('allows two movies with the same title (remakes, no unique constraint)', async () => {
     const createdBy = await createUser('remakes');
     await new Movie(validMovieData(createdBy)).save();
@@ -113,3 +129,58 @@ describe('Movie Model Integration Tests', () => {
     expect(second._id).toBeDefined();
   });
 });
+
+describe('MovieEdit Model Integration Tests', () => {
+  async function validMovieEditData() {
+    const userId = await createUser('movieeditor');
+    const movie = await new Movie(validMovieData(userId)).save();
+    return { movieId: movie._id as Types.ObjectId, userId, username: 'movieeditor' };
+  }
+
+  it('creates and saves a valid edit with a generated ObjectId and default timestamp', async () => {
+    const { movieId, userId, username } = await validMovieEditData();
+    const edit = await new MovieEdit({
+      movieId,
+      userId,
+      username,
+      change: { title: "Dune (Director's Cut)" },
+    }).save();
+
+    expect(edit._id).toBeInstanceOf(Types.ObjectId);
+    expect(edit.movieId).toEqual(movieId);
+    expect(edit.userId).toEqual(userId);
+    expect(edit.username).toBe(username);
+    expect(edit.change).toEqual({ title: "Dune (Director's Cut)" });
+    expect(edit.timestamp).toBeInstanceOf(Date);
+  });
+
+  it.each(['movieId', 'userId', 'username', 'change'] as const)('requires %s', async (field) => {
+    const { movieId, userId, username } = await validMovieEditData();
+    const data: Record<string, unknown> = {
+      movieId,
+      userId,
+      username,
+      change: { title: 'New Title' },
+    };
+    delete data[field];
+
+    await expect(new MovieEdit(data).save()).rejects.toMatchObject({
+      name: 'ValidationError',
+      errors: { [field]: expect.anything() },
+    });
+  });
+
+  it('stores multiple edits for one movie, retrievable newest first', async () => {
+    const { movieId, userId, username } = await validMovieEditData();
+    const first = new Date('2024-01-01T00:00:00.000Z');
+    const second = new Date('2024-06-01T00:00:00.000Z');
+
+    await new MovieEdit({ movieId, userId, username, change: { title: 'First' }, timestamp: first }).save();
+    await new MovieEdit({ movieId, userId, username, change: { title: 'Second' }, timestamp: second }).save();
+
+    const edits = await MovieEdit.find({ movieId }).sort({ timestamp: -1 }).exec();
+    expect(edits).toHaveLength(2);
+    expect(edits.map((edit) => edit.change)).toEqual([{ title: 'Second' }, { title: 'First' }]);
+  });
+});
+

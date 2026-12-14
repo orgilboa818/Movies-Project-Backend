@@ -1,71 +1,44 @@
-import { Request, Response, NextFunction } from 'express';
-import { StatusCodes } from 'http-status-codes';
+import { stringField, validateBody } from './validate';
 
-export function validateRegister(req: Request, res: Response, next: NextFunction): void {
-  if (!req.body || typeof req.body !== 'object') {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Request body is required' });
-    return;
-  }
+export const validateRegister = validateBody({
+  username: stringField({
+    label: 'Username',
+    required: true,
+    min: 3,
+    max: 50,
+    requiredMessage: 'Username must be a non-empty string',
+    lengthMessage: 'Username must be between 3 and 50 characters',
+  }),
+  password: stringField({
+    label: 'Password',
+    required: true,
+    trim: false,
+    min: 6,
+    max: 128,
+    requiredMessage: 'Password must be a non-empty string',
+    lengthMessage: 'Password must be between 6 and 128 characters',
+  }),
+});
 
-  const { username, password } = req.body;
+export const validateLogin = validateBody({
+  username: stringField({
+    label: 'Username',
+    required: true,
+    requiredMessage: 'Username must be a non-empty string',
+  }),
+  password: stringField({
+    label: 'Password',
+    required: true,
+    trim: false,
+    requiredMessage: 'Password must be a non-empty string',
+  }),
+});
 
-  if (typeof username !== 'string' || !username.trim()) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Username must be a non-empty string' });
-    return;
-  }
-
-  const trimmedUsername = username.trim();
-  if (trimmedUsername.length < 3 || trimmedUsername.length > 50) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Username must be between 3 and 50 characters' });
-    return;
-  }
-
-  if (typeof password !== 'string' || !password) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Password must be a non-empty string' });
-    return;
-  }
-
-  if (password.length < 6 || password.length > 128) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Password must be between 6 and 128 characters' });
-    return;
-  }
-
-  next();
-}
-
-export function validateLogin(req: Request, res: Response, next: NextFunction): void {
-  if (!req.body || typeof req.body !== 'object') {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Request body is required' });
-    return;
-  }
-
-  const { username, password } = req.body;
-
-  if (typeof username !== 'string' || !username.trim()) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Username must be a non-empty string' });
-    return;
-  }
-
-  if (typeof password !== 'string' || !password) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Password must be a non-empty string' });
-    return;
-  }
-
-  next();
-}
-
-export function validateRefresh(req: Request, res: Response, next: NextFunction): void {
-  if (!req.body || typeof req.body !== 'object') {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Request body is required' });
-    return;
-  }
-
-  const { refreshToken } = req.body;
-
-  if (typeof refreshToken !== 'string' || !refreshToken.trim()) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Refresh token is required' });
-    return;
-  }
-
-  next();
-}
+export const validateRefresh = validateBody({
+  refreshToken: stringField({
+    label: 'Refresh token',
+    required: true,
+    requiredMessage: 'Refresh token is required',
+    typeMessage: 'Refresh token is required',
+  }),
+});

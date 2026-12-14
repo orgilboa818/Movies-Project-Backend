@@ -3,6 +3,11 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { User, IUser } from '../models/user.model';
 import { config } from '../config/env';
+import {
+  InvalidCredentialsError,
+  InvalidRefreshTokenError,
+  UsernameAlreadyExistsError,
+} from '../errors';
 
 export interface TokenPair {
   accessToken: string;
@@ -23,7 +28,7 @@ export class AuthService {
       const trimmedUsername = username.trim().toLowerCase();
       const existing = await User.findOne({ username: trimmedUsername });
       if (existing) {
-        throw new Error('Username already exists');
+        throw new UsernameAlreadyExistsError();
       }
 
       // Pre-hash password with sha256 to avoid bcrypt 72-byte limit truncation with pepper
@@ -49,7 +54,7 @@ export class AuthService {
       };
     } catch (error: unknown) {
       if (typeof error === 'object' && error !== null && 'code' in error && (error as { code?: number }).code === 11000) {
-        throw new Error('Username already exists');
+        throw new UsernameAlreadyExistsError();
       }
       throw error;
     }
@@ -59,14 +64,14 @@ export class AuthService {
     const trimmedUsername = username.trim().toLowerCase();
     const user = await User.findOne({ username: trimmedUsername });
     if (!user) {
-      throw new Error('Invalid username or password');
+      throw new InvalidCredentialsError();
     }
 
     const passwordSha = crypto.createHash('sha256').update(password).digest('hex');
     const pepperedPassword = passwordSha + config.passwordPepper;
     const isMatch = await bcrypt.compare(pepperedPassword, user.passwordHash);
     if (!isMatch) {
-      throw new Error('Invalid username or password');
+      throw new InvalidCredentialsError();
     }
 
     const tokens = this.generateTokens(user);
@@ -85,7 +90,7 @@ export class AuthService {
     try {
       decoded = jwt.verify(refreshToken, config.jwtRefreshSecret);
     } catch {
-      throw new Error('Invalid or expired refresh token');
+      throw new InvalidRefreshTokenError();
     }
 
     if (
@@ -93,7 +98,7 @@ export class AuthService {
       decoded === null ||
       typeof (decoded as { userId?: unknown }).userId !== 'string'
     ) {
-      throw new Error('Invalid or expired refresh token');
+      throw new InvalidRefreshTokenError();
     }
 
     const userId = (decoded as { userId: string }).userId;
@@ -101,16 +106,16 @@ export class AuthService {
     try {
       const user = await User.findById(userId);
       if (!user) {
-        throw new Error('Invalid or expired refresh token');
+        throw new InvalidRefreshTokenError();
       }
 
       const tokens = this.generateTokens(user);
       return { accessToken: tokens.accessToken };
     } catch (error: unknown) {
-      if (error instanceof Error && error.message === 'Invalid or expired refresh token') {
+      if (error instanceof InvalidRefreshTokenError) {
         throw error;
       }
-      throw new Error('Invalid or expired refresh token');
+      throw new InvalidRefreshTokenError();
     }
   }
 

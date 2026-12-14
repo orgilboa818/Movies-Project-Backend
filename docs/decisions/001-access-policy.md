@@ -6,7 +6,7 @@ The assignment leaves several access-control decisions intentionally open. This 
 ## Decision
 
 ### Public endpoints (no JWT required)
-- `GET /movies` — list movies (supports `q`, `genre`, `director`, `page`, `limit` query params)
+- `GET /movies` — list all movies (supports `page`, `limit` query params; no filtering)
 - `GET /movies/:id` — retrieve a single movie
 - `GET /movies/:id/reviews` — list reviews for a movie (paginated)
 
