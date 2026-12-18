@@ -26,10 +26,9 @@ export class AuthService {
         throw new Error('Username already exists');
       }
 
-      // Pre-hash password with sha256 to avoid bcrypt 72-byte limit truncation with pepper
-      const passwordSha = crypto.createHash('sha256').update(password).digest('hex');
-      const pepperedPassword = passwordSha + config.passwordPepper;
-      const passwordHash = await bcrypt.hash(pepperedPassword, 10);
+      // Pre-hash password with HMAC-SHA256 using the pepper per salt-pepper-auth standard
+      const peppered = crypto.createHmac('sha256', config.passwordPepper).update(password).digest('hex');
+      const passwordHash = await bcrypt.hash(peppered, 10);
 
       const user = new User({
         username: trimmedUsername,
@@ -62,9 +61,9 @@ export class AuthService {
       throw new Error('Invalid username or password');
     }
 
-    const passwordSha = crypto.createHash('sha256').update(password).digest('hex');
-    const pepperedPassword = passwordSha + config.passwordPepper;
-    const isMatch = await bcrypt.compare(pepperedPassword, user.passwordHash);
+    // Pre-hash password with HMAC-SHA256 using the pepper per salt-pepper-auth standard
+    const peppered = crypto.createHmac('sha256', config.passwordPepper).update(password).digest('hex');
+    const isMatch = await bcrypt.compare(peppered, user.passwordHash);
     if (!isMatch) {
       throw new Error('Invalid username or password');
     }

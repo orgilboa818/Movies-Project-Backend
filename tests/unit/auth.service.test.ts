@@ -21,6 +21,18 @@ describe('AuthService Unit Tests', () => {
     expect(dbUser?.passwordHash).not.toBe(password);
   });
 
+  it('should generate different salted hashes for the same password across users', async () => {
+    const userA = await AuthService.register('useralpha', 'commonPassword123');
+    const userB = await AuthService.register('userbeta', 'commonPassword123');
+
+    const dbUserA = await User.findById(userA.user.id);
+    const dbUserB = await User.findById(userB.user.id);
+
+    expect(dbUserA?.passwordHash).toBeDefined();
+    expect(dbUserB?.passwordHash).toBeDefined();
+    expect(dbUserA?.passwordHash).not.toBe(dbUserB?.passwordHash);
+  });
+
   it('should prevent duplicate user registration', async () => {
     const username = 'duplicateauthuser';
     const password = 'password123';
@@ -39,6 +51,10 @@ describe('AuthService Unit Tests', () => {
     const result = await AuthService.login(username, password);
     expect(result.user.username).toBe(username);
     expect(result.tokens.accessToken).toBeDefined();
+  });
+
+  it('should reject login for non-existent user with generic error', async () => {
+    await expect(AuthService.login('nonexistentuser', 'somePassword123')).rejects.toThrow('Invalid username or password');
   });
 
   it('should reject login with incorrect password', async () => {
@@ -61,7 +77,6 @@ describe('AuthService Unit Tests', () => {
   });
 
   it('should reject refresh token with non-string userId', async () => {
-    // Generate token with number userId or invalid payload structure
     const badToken = jwt.sign({ userId: 12345 }, config.jwtRefreshSecret);
 
     await expect(AuthService.refreshAccessToken(badToken)).rejects.toThrow('Invalid or expired refresh token');
@@ -79,3 +94,4 @@ describe('AuthService Unit Tests', () => {
     await expect(AuthService.refreshAccessToken(invalidIdToken)).rejects.toThrow('Invalid or expired refresh token');
   });
 });
+
