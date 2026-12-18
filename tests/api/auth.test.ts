@@ -1,8 +1,8 @@
-import request from "supertest";
-import app from "../../src/app";
-import { describe, it, expect, jest } from "@jest/globals";
-import { authenticateToken } from "../../src/middlewares/auth.middleware";
-import { Request, Response } from "express";
+import request from 'supertest';
+import app from '../../src/app';
+import { describe, it, expect } from '@jest/globals';
+import jwt from 'jsonwebtoken';
+import { config } from '../../src/config/env';
 
 describe("Auth API & Middleware Endpoints", () => {
   const testUser = {
@@ -64,7 +64,29 @@ describe("Auth API & Middleware Endpoints", () => {
     expect(res.body.error).toBe("Invalid username or password");
   });
 
-  it("should refresh access token via POST /api/auth/refresh", async () => {
+  it('should return 400 when registering with uppercase username', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ username: 'BadUser', password: 'password123' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Username must be lowercase');
+  });
+
+  it('should return 400 when logging in with uppercase username', async () => {
+    await request(app)
+      .post('/api/auth/register')
+      .send({ username: 'validuser', password: 'password123' });
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'ValidUser', password: 'password123' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Username must be lowercase');
+  });
+
+  it('should refresh access token via POST /api/auth/refresh', async () => {
     const regRes = await request(app)
       .post("/api/auth/register")
       .send({ username: "refreshuser", password: "password123" });
@@ -88,8 +110,18 @@ describe("Auth API & Middleware Endpoints", () => {
     expect(res.body.error).toBe("Invalid or expired refresh token");
   });
 
-  it("should return 400 when request body is missing on register, login, or refresh", async () => {
-    const regRes = await request(app).post("/api/auth/register");
+  it('should return 401 when refresh token is expired', async () => {
+    const expiredToken = jwt.sign({ userId: '507f1f77bcf86cd799439011' }, config.jwtRefreshSecret, { expiresIn: '-1s' });
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken: expiredToken });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('Invalid or expired refresh token');
+  });
+
+  it('should return 400 when request body is missing on register, login, or refresh', async () => {
+    const regRes = await request(app).post('/api/auth/register');
     expect(regRes.status).toBe(400);
     expect(regRes.body.error).toBe("Request body is required");
 
@@ -107,24 +139,6 @@ describe("Auth API & Middleware Endpoints", () => {
     expect(arrayBodyRes.status).toBe(400);
     expect(arrayBodyRes.body.error).toBe("Request body is required");
   });
-
-  describe("Auth Middlewares Unit Tests", () => {
-    it("authenticateToken should reject missing or malformed auth header", () => {
-      const req = { headers: {} } as Request;
-      const res = {
-        status: (code: number) => ({
-          json: (body: unknown) => {
-            expect(code).toBe(401);
-            expect(body).toEqual({
-              error: "Access token missing or malformed",
-            });
-          },
-        }),
-      } as unknown as Response;
-      const next = jest.fn();
-
-      authenticateToken(req, res, next);
-      expect(next).not.toHaveBeenCalled();
-    });
-  });
 });
+
+

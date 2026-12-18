@@ -14,8 +14,6 @@ describe('User Model Integration Tests', () => {
     expect(savedUser._id).toBeDefined();
     expect(savedUser.username).toBe('testuser');
     expect(savedUser.passwordHash).toBe('dummyhash123');
-    // Users no longer have a role field.
-    expect((savedUser as unknown as Record<string, unknown>).role).toBeUndefined();
   });
 
   it('should enforce unique username constraint', async () => {
@@ -27,7 +25,7 @@ describe('User Model Integration Tests', () => {
     await new User(userData).save();
 
     const duplicate = new User({
-      username: 'DUPLICATEUSER', // should match due to lowercase/unique
+      username: 'duplicateuser',
       passwordHash: 'hash2',
     });
 

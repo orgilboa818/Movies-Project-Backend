@@ -165,7 +165,7 @@ describe("Movies API", () => {
       ["missing description", { ...validMovie, description: undefined }],
     ])("returns 400 for %s", async (_label, payload) => {
       const creator = await registerUser(
-        `invalid-${_label.replace(/[^a-z]/gi, "")}`,
+        `invalid-${_label.replace(/[^a-z]/gi, "").toLowerCase()}`,
       );
       const res = await request(app)
         .post("/api/movies")
