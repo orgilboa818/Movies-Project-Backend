@@ -1,7 +1,11 @@
 // Global test setup — runs once before all test suites
 import * as os from 'os';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
+import { Movie } from '../src/models/movie.model';
+import { MovieEdit } from '../src/models/movieEdit.model';
+import { Review } from '../src/models/review.model';
+import { User } from '../src/models/user.model';
 
 // Pin the mongod binary version instead of taking the library default.
 // The default resolved by mongodb-memory-server@12 (8.3.16) does not start
@@ -14,11 +18,12 @@ const MONGODB_VERSION = '7.0.14';
 // First run downloads the ~487 MB mongod binary; 30s is not enough.
 const HOOK_TIMEOUT_MS = 180_000;
 
-let mongod: MongoMemoryServer | undefined;
+let mongod: MongoMemoryReplSet | undefined;
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create({
+  mongod = await MongoMemoryReplSet.create({
     binary: { version: MONGODB_VERSION },
+    replSet: { count: 1 },
   });
   // Avoid "Can't call openUri on an active connection" if a previous
   // connection is still open (e.g. watch-mode re-runs).
@@ -32,6 +37,7 @@ beforeAll(async () => {
   // metadata document" (surfacing as a 30s MongooseServerSelectionError).
   // Supplying the adapter explicitly skips the dynamic import entirely.
   await mongoose.connect(mongod.getUri(), { runtimeAdapters: { os } });
+  await Promise.all([Movie.init(), MovieEdit.init(), Review.init(), User.init()]);
 }, HOOK_TIMEOUT_MS);
 
 afterAll(async () => {
