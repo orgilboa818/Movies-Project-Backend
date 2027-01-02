@@ -6,13 +6,14 @@ The assignment leaves several access-control decisions intentionally open. This 
 ## Decision
 
 ### Public endpoints (no JWT required)
-- `GET /movies` — list all movies (supports `page`, `limit` query params; no filtering)
+- `GET /movies` — list all movies (supports `page`, `limit` query params; optional title text search)
 - `GET /movies/:id` — retrieve a single movie
-- `GET /movies/:id/reviews` — list reviews for a movie (paginated)
-
-### Protected endpoints (JWT `Authorization: Bearer <token>` required)
+- `GET /movies/:id/reviews` — list reviews for a movie (paginated, anonymous)
 - `POST /auth/register` — create a new user
 - `POST /auth/login` — authenticate and receive JWT
+- `POST /auth/refresh` — refresh an access token
+
+### Protected endpoints (JWT `Authorization: Bearer <token>` required)
 - `POST /movies` — **create** a movie — requires authentication
 - `PATCH /movies/:id` — **edit** a movie — requires authentication
 - `DELETE /movies/:id` — **delete** a movie — requires authentication
@@ -34,11 +35,11 @@ The assignment leaves several access-control decisions intentionally open. This 
 - Decoded claims are typed as `AuthPayload: { userId: string; username: string }`.
 - **Never** trust `userId` or any other identity claim supplied in request body for authorization.
 
-### Database indexes (per AGENTS.md rule 13)
-- `User.email` — unique (enforced by MongoDB index)
+### Database indexes
+- `User.username` — unique (enforced by MongoDB index)
 - `Movie.title` — text index for search, plus indexed field for lookups
 - `Review.movieId` — indexed for listing reviews per movie
-- `Review.authorId` — indexed for ownership checks
+- `Review.movieId + authorId` — unique compound index for ownership and duplicate prevention
 
 ## Consequences
 - **Pros**: Clear separation of public/protected; ownership enforced at service layer; indexes support query patterns; policy documented in ADR.

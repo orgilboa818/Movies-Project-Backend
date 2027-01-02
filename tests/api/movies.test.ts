@@ -1,3 +1,4 @@
+import '../setup';
 import request from "supertest";
 import app from "../../src/app";
 import { describe, it, expect, jest } from "@jest/globals";
@@ -72,7 +73,7 @@ describe("Movies API", () => {
       });
     });
 
-    it("lists all movies regardless of query params", async () => {
+    it("searches movies by title and ignores unsupported genre filters", async () => {
       const creator = await registerUser("filtercreator");
       await request(app)
         .post("/api/movies")
@@ -89,7 +90,9 @@ describe("Movies API", () => {
       expect(all.body.pagination.total).toBe(2);
 
       const bySearch = await request(app).get("/api/movies?search=dune");
-      expect(bySearch.body.movies).toHaveLength(2);
+      expect(bySearch.body.movies).toHaveLength(1);
+      expect(bySearch.body.movies[0].title).toBe("Dune");
+      expect(bySearch.body.pagination.total).toBe(1);
 
       const byGenre = await request(app).get("/api/movies?genre=Drama");
       expect(byGenre.body.movies).toHaveLength(2);

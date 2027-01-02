@@ -6,6 +6,8 @@ export interface MovieResponse {
   director: string;
   cast: string[];
   description: string;
+  reviewCount: number;
+  averageRating: number | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -19,3 +21,12 @@ export interface MovieEditResponse {
   timestamp: string;
 }
 
+
+export interface ReviewResponse {
+  id: string;
+  movieId: string;
+  rating: number;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}

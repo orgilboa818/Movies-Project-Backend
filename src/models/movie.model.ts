@@ -7,6 +7,9 @@ export interface IMovie extends Document {
   director: string;
   cast: string[];
   description: string;
+  ratingSum: number;
+  reviewCount: number;
+  averageRating: number | null;
   createdBy: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -78,6 +81,9 @@ const movieSchema = new Schema<IMovie>(
       trim: true,
       maxlength: 5000,
     },
+    ratingSum: { type: Number, default: 0, min: 0 },
+    reviewCount: { type: Number, default: 0, min: 0 },
+    averageRating: { type: Number, default: null, min: 1, max: 5 },
     createdBy: {
       type: Schema.Types.ObjectId,
       ref: 'User',
@@ -91,6 +97,8 @@ const movieSchema = new Schema<IMovie>(
     versionKey: false,
   },
 );
+
+movieSchema.index({ title: 'text' });
 
 export const Movie = model<IMovie>('Movie', movieSchema);
 

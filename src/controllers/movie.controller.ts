@@ -9,7 +9,7 @@ export class MovieController {
       const result = await MovieService.listMovies({
         page: Number(req.query.page ?? 1),
         limit: Number(req.query.limit ?? 20),
-      });
+      }, typeof req.query.search === "string" ? req.query.search.trim() : undefined);
       res.status(StatusCodes.OK).json(result);
     } catch (error: unknown) {
       next(error);
@@ -46,6 +46,15 @@ export class MovieController {
         (req.user as { username: string }).username,
       );
       res.status(StatusCodes.OK).json({ message: 'Movie updated successfully', movie });
+    } catch (error: unknown) {
+      next(error);
+    }
+  }
+
+  static async deleteMovie(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      await MovieService.deleteMovie(req.params.id as string);
+      res.sendStatus(StatusCodes.NO_CONTENT);
     } catch (error: unknown) {
       next(error);
     }

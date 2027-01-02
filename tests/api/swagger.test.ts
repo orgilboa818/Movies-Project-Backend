@@ -21,6 +21,10 @@ describe("Swagger / OpenAPI spec", () => {
     expect(schemas.CreateMovieInput).toBeDefined();
     expect(schemas.UpdateMovieInput).toBeDefined();
     expect(schemas.MovieEdit).toBeDefined();
+    expect(schemas.Review.properties.authorId).toBeUndefined();
+    expect(schemas.Movie.properties.ratingSum).toBeUndefined();
+    expect(schemas.Movie.properties.averageRating.nullable).toBe(true);
+    expect(schemas.CreateMovieInput.properties.averageRating).toBeUndefined();
 
     // Movie response exposes id (not _id) and all Mongoose fields
     expect(schemas.Movie.properties.id).toEqual({ type: "string" });
@@ -70,6 +74,11 @@ describe("Swagger / OpenAPI spec", () => {
     expect(res.body.paths["/movies"]?.post).toBeDefined();
     expect(res.body.paths["/movies/{id}"]?.get).toBeDefined();
     expect(res.body.paths["/movies/{id}"]?.patch).toBeDefined();
+    expect(res.body.paths["/movies/{id}"]?.delete).toBeDefined();
+    expect(res.body.paths["/movies/{id}/reviews"]?.get).toBeDefined();
+    expect(res.body.paths["/movies/{id}/reviews"]?.post).toBeDefined();
+    expect(res.body.paths["/movies/{id}/reviews/{reviewId}"]?.patch).toBeDefined();
+    expect(res.body.paths["/movies/{id}/reviews/{reviewId}"]?.delete).toBeDefined();
     expect(res.body.paths["/movies/{id}/edits"]?.get).toBeDefined();
     expect(res.body.paths["/auth/register"]?.post).toBeDefined();
     expect(res.body.paths["/auth/login"]?.post).toBeDefined();

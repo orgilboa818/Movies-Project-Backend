@@ -1,5 +1,6 @@
+import { RequestHandler } from 'express';
 import { z } from 'zod';
-import { validateBody } from './validate';
+import { singleQueryString, validateBody } from './validate';
 
 // Mirrors the constraints in movie.model.ts — validation at the API boundary
 // gives a clean 400 instead of leaking a Mongoose ValidationError.
@@ -61,3 +62,12 @@ const updateMovieSchema = createMovieSchema.partial();
 export const validateCreateMovie = validateBody(createMovieSchema);
 
 export const validateUpdateMovie = validateBody(updateMovieSchema, { requireAtLeastOne: true });
+
+export const validateMovieSearch: RequestHandler = (req, res, next) => {
+  const search = singleQueryString(req.query.search);
+  if (!search.ok || (search.value !== undefined && (!search.value.trim() || search.value.length > 200))) {
+    res.status(400).json({ error: 'search must be a non-empty string of at most 200 characters' });
+    return;
+  }
+  next();
+};

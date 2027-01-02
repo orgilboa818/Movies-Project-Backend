@@ -4,11 +4,7 @@ Movies project for the College of Management AI Agentic Full Stack Development
 course — a REST API for managing movies, with JWT-based user authentication
 and Swagger/OpenAPI documentation.
 
-> **Current status:** Auth (register / login / refresh) and Movies
-> (list / get / create / partial update, plus movie-edit history) are
-> implemented. Reviews, movie deletion, and search/filtering are **not yet
-> implemented** — see [Roadmap](#roadmap) and
-> [`docs/decisions/001-access-policy.md`](docs/decisions/001-access-policy.md).
+> Auth, movie management, reviews and computed ratings are implemented. See [ADR-003](docs/decisions/003-review-ratings.md) for the design.
 
 ## Table of contents
 
@@ -30,13 +26,16 @@ and Swagger/OpenAPI documentation.
 - **Authentication** — register, login and refresh access tokens with JWT
   (`Authorization: Bearer <accessToken>`). Passwords are hashed with bcrypt
   (after a SHA-256 pre-hash + pepper, to avoid bcrypt's 72-byte truncation).
-- **Movies** — create, list (paginated, newest first), fetch by id, and
-  partially update movies. A movie has `title`, `releaseYear`, `genre`,
+- **Movies** — create, list (paginated, newest first), search by title, fetch by id,
+  partially update and delete movies. A movie has `title`, `releaseYear`, `genre`,
   `director`, `cast`, and `description`. `createdBy` is taken from the
   verified access token and is immutable; client-supplied values are ignored.
 - **Movie edit history** — every `PATCH` records a `MovieEdit` document
   (editor `username`, the `change` patch, `timestamp`), exposed via
   `GET /api/movies/:id/edits`. The stored `userId` is not exposed in responses.
+- **Reviews and ratings** — one anonymous review per authenticated user and movie;
+  authors can edit/delete their reviews. Movie responses include computed average
+  rating and review count, kept consistent with MongoDB transactions.
 - **Swagger / OpenAPI** — interactive docs at `/api-docs` (schemas generated
   from Mongoose models with `mongoose-to-swagger`).
 - **Validation & errors** — input validated at the API boundary; consistent
@@ -47,7 +46,8 @@ and Swagger/OpenAPI documentation.
 | Area | Public (no token) | Protected (`Bearer` required) |
 | --- | --- | --- |
 | Auth | `register`, `login`, `refresh` | — |
-| Movies | `GET` list / one / edits | `POST /api/movies`, `PATCH /api/movies/:id` |
+| Movies | `GET` list / one / edits | `POST`, `PATCH`, `DELETE` movies |
+| Reviews | `GET` reviews | `POST` review; `PATCH` / `DELETE` own review |
 
 Any authenticated user may create/edit movies (no role restriction). See
 [`docs/decisions/001-access-policy.md`](docs/decisions/001-access-policy.md).
@@ -59,7 +59,7 @@ Any authenticated user may create/edit movies (no role restriction). See
 | Runtime | Node.js (active LTS) |
 | Language | TypeScript (strict mode) |
 | Framework | Express 5 |
-| Database | MongoDB Atlas / local MongoDB via Mongoose 9 |
+| Database | MongoDB Atlas / local replica set via Mongoose 9 |
 | Auth | JWT (`jsonwebtoken`), `bcryptjs` password hashing |
 | Docs | OpenAPI 3.0 via `swagger-ui-express` + `mongoose-to-swagger` |
 | Logging | Winston |
@@ -78,7 +78,7 @@ src/
   controllers/           HTTP translation only (auth, movie)
   routes/                Route definitions + middleware composition
   services/              Business rules (no Express req/res objects)
-  models/                Mongoose schemas: User, Movie, MovieEdit
+  models/                Mongoose schemas: User, Movie, MovieEdit, Review
   middlewares/           authenticateToken, centralized error handler
   validators/            Request validation + shared validateBody helpers
   errors/                AppError hierarchy (client-safe messages)
@@ -90,7 +90,7 @@ tests/
   unit/                  Service / middleware unit tests
   integration/           Mongoose model tests (in-memory MongoDB)
   api/                   HTTP contract tests (Supertest)
-  setup.ts               Jest setup: in-memory MongoDB lifecycle + cleanup
+  setup.ts               Jest setup: in-memory MongoDB replica set lifecycle + cleanup
 ```
 
 Per `AGENTS.md`: controllers must not contain database workflows, and
@@ -99,7 +99,7 @@ services must not depend on Express request/response objects.
 ## Prerequisites
 
 - Node.js (active LTS) and npm
-- MongoDB — [Atlas](https://www.mongodb.com/atlas) or a local server.
+- MongoDB — [Atlas](https://www.mongodb.com/atlas) or a local replica set (required for transactions).
   `MONGODB_URI` defaults to `mongodb://localhost:27017/movies-project`.
 
 ## Getting started
@@ -136,7 +136,7 @@ Copy [`.env.example`](.env.example) to `.env`. **Never commit `.env`.**
 | `JWT_ACCESS_EXPIRY` | No | `15m` | Access-token lifetime |
 | `JWT_REFRESH_EXPIRY` | No | `7d` | Refresh-token lifetime |
 
-\* Falls back to a local MongoDB URI.
+\* Falls back to a local MongoDB URI; the server must be a replica set.
 † Required outside tests (`src/config/env.ts` throws if missing); in tests
 they fall back to random values. Generate strong values with:
 `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`
@@ -168,6 +168,15 @@ from create inputs).
 Base path `/api`. JSON in/out. Movie responses expose `id` (not `_id`) and
 never expose password hashes.
 
+### Reviews and ratings
+
+- `GET /api/movies/:id/reviews?page=1&limit=20`: public, anonymous paginated reviews.
+- `POST /api/movies/:id/reviews`: authenticated, rating (integer 1–5) and content (1–5000 characters). One review per user/movie; duplicates return 409.
+- `PATCH /api/movies/:id/reviews/:reviewId`: author only; update rating and/or content.
+- `DELETE /api/movies/:id/reviews/:reviewId`: author only; returns 204.
+- `DELETE /api/movies/:id`: authenticated; deletes movie, reviews and edit history; returns 204.
+- Movie responses include reviewCount and averageRating (null without reviews).
+
 ### Auth — `/api/auth`
 
 | Method & path | Auth | Description |
@@ -190,7 +199,7 @@ $token = $res.tokens.accessToken
 
 | Method & path | Auth | Description |
 | --- | --- | --- |
-| `GET /api/movies?page=1&limit=20` | Public | Paginated, newest first (`page` ≥1 default 1; `limit` 1–100 default 20). No search/filtering yet. |
+| `GET /api/movies?page=1&limit=20` | Public | Paginated, newest first (`page` ≥1 default 1; `limit` 1–100 default 20). Optional search by title with `search`. |
 | `GET /api/movies/:id` | Public | One movie; malformed/unknown id → `404` |
 | `POST /api/movies` | 🔒 Bearer | Create; `createdBy` set from token → `201` |
 | `PATCH /api/movies/:id` | 🔒 Bearer | Partial update (≥1 field); records edit history; `createdBy` immutable → `200` |
@@ -203,7 +212,7 @@ lists: `{ movies, pagination }` / `{ edits, pagination }` where
 `pagination = { page, limit, total, totalPages }`.
 
 ```powershell
-$movie = @{ title = "Dune"; releaseYear = 2021; genre = "Sci-Fi"; director = "Denis Villeneuve"; cast = @("Timothee Chalamet", "Zendaya"); description = "Paul Atreides travels to Arrakis." } | ConvertTo-Json
+$movie = @{ title = "Dune"; releaseYear = 2021; genre = @("Sci-Fi"); director = "Denis Villeneuve"; cast = @("Timothee Chalamet", "Zendaya"); description = "Paul Atreides travels to Arrakis." } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/movies -ContentType "application/json" -Headers @{ Authorization = "Bearer $token" } -Body $movie
 ```
 
@@ -235,20 +244,14 @@ TDD per `AGENTS.md` (failing test first), three layers:
 | Integration | `tests/integration/` | Mongoose constraints on in-memory MongoDB |
 | API | `tests/api/` | HTTP contracts via Supertest, incl. `swagger.test.ts` |
 
-Tests use `mongodb-memory-server` (`tests/setup.ts`, mongod `7.0.14`) — no
+Database tests use a single-node replica set from `mongodb-memory-server` (`tests/setup.ts`, mongod `7.0.14`) — no
 external DB needed, but the first run downloads ~487 MB. Run:
 `npm test`, `npm run test:watch`, `npm run test:coverage`,
 `npm run typecheck`, `npm run lint`.
 
 ## Roadmap
 
-Planned, not yet implemented (per `AGENTS.md` / ADR-001):
-
-- Reviews: create/edit/delete/list per movie, rating+content validation,
-  author-ownership (`403` for non-owners)
-- `DELETE /api/movies/:id` (authenticated)
-- Movie search/filtering on `GET /api/movies`
-- Review count & average rating on movie responses
+Rating-based sorting is deferred.
 
 ## License
 
