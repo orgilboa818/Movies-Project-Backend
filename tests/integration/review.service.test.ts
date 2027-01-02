@@ -1,5 +1,5 @@
 import '../setup';
-import { jest } from '@jest/globals';
+import { jest, describe, it, expect } from '@jest/globals';
 import { Types } from 'mongoose';
 import { Movie } from '../../src/models/movie.model';
 import { Review } from '../../src/models/review.model';

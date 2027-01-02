@@ -82,7 +82,7 @@ src/
   middlewares/           authenticateToken, centralized error handler
   validators/            Request validation + shared validateBody helpers
   errors/                AppError hierarchy (client-safe messages)
-  types/                 Shared types (API responses, inputs, pagination)
+  types/                 Shared types (API responses and inputs)
   docs/
     swagger.ts           OpenAPI document + Swagger UI router (/api-docs)
 
@@ -170,7 +170,7 @@ never expose password hashes.
 
 ### Reviews and ratings
 
-- `GET /api/movies/:id/reviews?page=1&limit=20`: public, anonymous paginated reviews.
+- `GET /api/movies/:id/reviews`: public, anonymous review list (newest first; returns all matches).
 - `POST /api/movies/:id/reviews`: authenticated, rating (integer 1–5) and content (1–5000 characters). One review per user/movie; duplicates return 409.
 - `PATCH /api/movies/:id/reviews/:reviewId`: author only; update rating and/or content.
 - `DELETE /api/movies/:id/reviews/:reviewId`: author only; returns 204.
@@ -199,17 +199,16 @@ $token = $res.tokens.accessToken
 
 | Method & path | Auth | Description |
 | --- | --- | --- |
-| `GET /api/movies?page=1&limit=20` | Public | Paginated, newest first (`page` ≥1 default 1; `limit` 1–100 default 20). Optional search by title with `search`. |
+| `GET /api/movies` | Public | All movies, newest first. Optional search by title with `search`. Legacy `page` and `limit` parameters are ignored. |
 | `GET /api/movies/:id` | Public | One movie; malformed/unknown id → `404` |
 | `POST /api/movies` | 🔒 Bearer | Create; `createdBy` set from token → `201` |
 | `PATCH /api/movies/:id` | 🔒 Bearer | Partial update (≥1 field); records edit history; `createdBy` immutable → `200` |
-| `GET /api/movies/:id/edits?page=1&limit=20` | Public | Paginated edit history, newest first |
+| `GET /api/movies/:id/edits` | Public | All movie edit history, newest first. Legacy `page` and `limit` parameters are ignored. |
 
 Movie fields: `title` (≤200), `releaseYear` (integer 1888→next year),
 `genre` (≤50), `director` (≤200), `cast` (non-empty, non-blank strings
 ≤200), `description` (≤5000). Single: `{ movie }` / `{ message, movie }`;
-lists: `{ movies, pagination }` / `{ edits, pagination }` where
-`pagination = { page, limit, total, totalPages }`.
+lists: `{ movies }` / `{ edits }`. Review lists return `{ reviews }`.
 
 ```powershell
 $movie = @{ title = "Dune"; releaseYear = 2021; genre = @("Sci-Fi"); director = "Denis Villeneuve"; cast = @("Timothee Chalamet", "Zendaya"); description = "Paul Atreides travels to Arrakis." } | ConvertTo-Json
@@ -228,7 +227,7 @@ Centralized in `src/middlewares/error.middleware.ts`:
 
 | Status | When |
 | --- | --- |
-| `400` | Validation, malformed JSON, invalid pagination, Mongoose validation/cast errors |
+| `400` | Validation, malformed JSON, Mongoose validation/cast errors |
 | `401` | Missing/invalid/expired access token, bad credentials, invalid refresh token |
 | `404` | Movie not found (including malformed ids) |
 | `409` | Duplicate username / unique-key conflicts |

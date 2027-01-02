@@ -7,9 +7,9 @@ The assignment leaves several access-control decisions intentionally open. This 
 ## Decision
 
 ### Public endpoints (no JWT required)
-- `GET /movies` — list all movies (supports `page`, `limit` query params; optional title text search)
+- `GET /movies` — list all movies (optional title text search; returns all matches, legacy `page`/`limit` params are ignored)
 - `GET /movies/:id` — retrieve a single movie
-- `GET /movies/:id/reviews` — list reviews for a movie (paginated, anonymous)
+- `GET /movies/:id/reviews` — list all reviews for a movie (anonymous; legacy `page`/`limit` params are ignored)
 - `POST /auth/register` — create a new user
 - `POST /auth/login` — authenticate and receive JWT
 - `POST /auth/refresh` — refresh an access token

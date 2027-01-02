@@ -34,20 +34,14 @@ async function registerUser(username: string): Promise<RegisteredUser> {
 
 describe("Movies API", () => {
   describe("GET /api/movies", () => {
-    it("returns an empty paginated list when no movies exist (public)", async () => {
+    it("returns an empty unpaginated list when no movies exist (public)", async () => {
       const res = await request(app).get("/api/movies");
 
       expect(res.status).toBe(200);
-      expect(res.body.movies).toEqual([]);
-      expect(res.body.pagination).toMatchObject({
-        page: 1,
-        limit: 20,
-        total: 0,
-        totalPages: 0,
-      });
+      expect(res.body).toEqual({ movies: [] });
     });
 
-    it("returns all movies and paginates", async () => {
+    it("returns all movies and ignores legacy pagination parameters", async () => {
       const creator = await registerUser("listcreator");
       await request(app)
         .post("/api/movies")
@@ -61,17 +55,11 @@ describe("Movies API", () => {
       const all = await request(app).get("/api/movies");
       expect(all.status).toBe(200);
       expect(all.body.movies).toHaveLength(2);
-      expect(all.body.pagination.total).toBe(2);
 
-      const page = await request(app).get("/api/movies?page=2&limit=1");
-      expect(page.status).toBe(200);
-      expect(page.body.movies).toHaveLength(1);
-      expect(page.body.pagination).toMatchObject({
-        page: 2,
-        limit: 1,
-        total: 2,
-        totalPages: 2,
-      });
+      const withLegacyParams = await request(app).get("/api/movies?page=2&page=oops&limit=0");
+      expect(withLegacyParams.status).toBe(200);
+      expect(withLegacyParams.body.movies).toHaveLength(2);
+      expect(withLegacyParams.body.pagination).toBeUndefined();
     });
 
     it("searches movies by title and ignores unsupported genre filters", async () => {
@@ -88,27 +76,17 @@ describe("Movies API", () => {
       const all = await request(app).get("/api/movies");
       expect(all.status).toBe(200);
       expect(all.body.movies).toHaveLength(2);
-      expect(all.body.pagination.total).toBe(2);
+      expect(all.body.pagination).toBeUndefined();
 
       const bySearch = await request(app).get("/api/movies?search=dune");
       expect(bySearch.body.movies).toHaveLength(1);
       expect(bySearch.body.movies[0].title).toBe("Dune");
-      expect(bySearch.body.pagination.total).toBe(1);
+      expect(bySearch.body.pagination).toBeUndefined();
 
       const byGenre = await request(app).get("/api/movies?genre=Drama");
       expect(byGenre.body.movies).toHaveLength(2);
     });
 
-    it("rejects invalid pagination params with 400", async () => {
-      const res = await request(app).get("/api/movies?page=0&limit=-1");
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBeDefined();
-    });
-
-    it("rejects duplicate pagination params with 400", async () => {
-      const dupPage = await request(app).get("/api/movies?page=1&page=2");
-      expect(dupPage.status).toBe(400);
-    });
   });
 
   describe("POST /api/movies", () => {
@@ -306,9 +284,10 @@ describe("Movies API", () => {
       expect(res.body.movie.director).toBe("Denis Villeneuve");
       expect(res.body.movie.releaseYear).toBe(2021);
 
-      const editsRes = await request(app).get(`/api/movies/${movieId}/edits`);
+      const editsRes = await request(app).get(`/api/movies/${movieId}/edits?page=2&limit=1`);
       expect(editsRes.status).toBe(200);
       expect(editsRes.body.edits).toHaveLength(1);
+      expect(editsRes.body.pagination).toBeUndefined();
       expect(editsRes.body.edits[0].username).toBe(editor.username);
       expect(editsRes.body.edits[0].userId).toBeUndefined();
       expect(editsRes.body.edits[0].change).toMatchObject({
@@ -345,24 +324,24 @@ describe("Movies API", () => {
     });
 
     it("reports [deleted] in edit history after editor user is removed", async () => {
-      const { creator, editor, movieId } = await setupMovie();
+      const { editor, movieId } = await setupMovie();
 
       await request(app)
         .patch(`/api/movies/${movieId}`)
         .set("Authorization", `Bearer ${editor.token}`)
         .send({ title: "Dune (Editor Removed Test)" });
 
-      await User.deleteOne({ id: editor.id });
+      await User.findByIdAndDelete(editor.id).exec();
 
       const editsRes = await request(app).get(`/api/movies/${movieId}/edits`);
       expect(editsRes.status).toBe(200);
-      expect(editsRes.body.edits).toHaveLength(2);
-      expect(editsRes.body.edits[1].username).toBe("[deleted]");
-      expect(editsRes.body.edits[1].userId).toBeUndefined();
-      expect(editsRes.body.edits[1].change).toMatchObject({
+      expect(editsRes.body.edits).toHaveLength(1);
+      expect(editsRes.body.edits[0].username).toBe("[deleted]");
+      expect(editsRes.body.edits[0].userId).toBeUndefined();
+      expect(editsRes.body.edits[0].change).toMatchObject({
         title: "Dune (Editor Removed Test)",
       });
-      expect(editsRes.body.edits[1].timestamp).toBeDefined();
+      expect(editsRes.body.edits[0].timestamp).toBeDefined();
     });
 
     it("returns [deleted] in edit history after the editor is removed", async () => {

@@ -5,9 +5,7 @@ import { ReviewService, CreateReviewInput, UpdateReviewInput } from '../services
 export class ReviewController {
   static async list(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      res.json(await ReviewService.list(req.params.id as string, {
-        page: Number(req.query.page ?? 1), limit: Number(req.query.limit ?? 20),
-      }));
+      res.json(await ReviewService.list(req.params.id as string));
     } catch (error: unknown) { next(error); }
   }
 

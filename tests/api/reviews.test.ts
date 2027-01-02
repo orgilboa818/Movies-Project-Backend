@@ -56,14 +56,17 @@ describe('Reviews API', () => {
     const first = await request(app).post(url).set('Authorization', 'Bearer ' + token).send(payload);
     expect(first.status).toBe(201);
     expect((await request(app).post(url).set('Authorization', 'Bearer ' + token).send(payload)).status).toBe(409);
+    const second = await request(app).post(url).set('Authorization', 'Bearer ' + other.token).send({ rating: 3, content: 'Also good' });
+    expect(second.status).toBe(201);
     const reviewUrl = url + '/' + first.body.review.id;
     expect((await request(app).patch(reviewUrl).set('Authorization', 'Bearer ' + other.token).send({ rating: 1 })).status).toBe(403);
     expect((await request(app).delete(reviewUrl).set('Authorization', 'Bearer ' + other.token)).status).toBe(403);
     const list = await request(app).get(url + '?page=1&limit=1');
     expect(list.status).toBe(200);
-    expect(list.body.pagination.total).toBe(1);
-    expect(list.body.reviews).toHaveLength(1);
+    expect(list.body.pagination).toBeUndefined();
+    expect(list.body.reviews).toHaveLength(2);
     expect(list.body.reviews[0].authorId).toBeUndefined();
+    expect((await request(app).delete(url + '/' + second.body.review.id).set('Authorization', 'Bearer ' + other.token)).status).toBe(204);
     expect((await request(app).get('/api/movies/' + id)).body.movie).toMatchObject({ reviewCount: 1, averageRating: 4 });
   });
 

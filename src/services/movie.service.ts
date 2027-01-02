@@ -11,7 +11,6 @@ import {
   MovieListResult,
   UpdateMovieInput,
 } from "../types/movie.types";
-import { PaginationMeta } from "../types/pagination.types";
 
 function toMovieResponse(movie: IMovie): MovieResponse {
   return {
@@ -32,27 +31,14 @@ function toMovieResponse(movie: IMovie): MovieResponse {
 
 export class MovieService {
   static async listMovies(
-    pagination: Pick<PaginationMeta, "page" | "limit">,
     search?: string,
   ): Promise<MovieListResult> {
     const query: QueryFilter<IMovie> = search ? { $text: { $search: search } } : {};
-
-    const total = await Movie.countDocuments(query);
     const docs = await Movie.find(query)
       .sort({ createdAt: -1 })
-      .skip((pagination.page - 1) * pagination.limit)
-      .limit(pagination.limit)
       .exec();
 
-    return {
-      movies: docs.map(toMovieResponse),
-      pagination: {
-        page: pagination.page,
-        limit: pagination.limit,
-        total,
-        totalPages: Math.ceil(total / pagination.limit),
-      },
-    };
+    return { movies: docs.map(toMovieResponse) };
   }
 
   static async getMovieById(id: string): Promise<MovieResponse> {
@@ -114,7 +100,6 @@ export class MovieService {
 
   static async getMovieEdits(
     id: string,
-    pagination: Pick<PaginationMeta, "page" | "limit">,
   ): Promise<MovieEditListResult> {
     if (!Types.ObjectId.isValid(id)) {
       throw new MovieNotFoundError();
@@ -125,11 +110,8 @@ export class MovieService {
     }
 
     const query = { movieId: movie._id };
-    const total = await MovieEdit.countDocuments(query);
     const edits = await MovieEdit.find(query)
       .sort({ timestamp: -1 })
-      .skip((pagination.page - 1) * pagination.limit)
-      .limit(pagination.limit)
       .exec();
 
     const userIds = [...new Set(edits.map((edit) => edit.userId.toString()))];
@@ -149,14 +131,6 @@ export class MovieService {
       timestamp: edit.timestamp.toISOString(),
     }));
 
-    return {
-      edits: editResponses,
-      pagination: {
-        page: pagination.page,
-        limit: pagination.limit,
-        total,
-        totalPages: Math.ceil(total / pagination.limit),
-      },
-    };
+    return { edits: editResponses };
   }
 }

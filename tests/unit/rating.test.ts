@@ -1,4 +1,4 @@
-import { nextRating } from '../../src/services/rating';
+import { nextRating } from '../../src/services/rating.service';
 
 describe('Rating totals', () => {
   it('adds, edits and removes a rating without rounding the stored sum', () => {

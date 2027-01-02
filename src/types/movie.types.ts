@@ -1,5 +1,4 @@
 import { MovieEditResponse, MovieResponse } from './apiResponses.types';
-import { PaginationMeta } from './pagination.types';
 
 /** Fields a client may supply when creating a movie. createdBy is never accepted from the body. */
 export interface CreateMovieInput {
@@ -16,11 +15,9 @@ export type UpdateMovieInput = Partial<CreateMovieInput>;
 
 export interface MovieListResult {
   movies: MovieResponse[];
-  pagination: PaginationMeta;
 }
 
 export interface MovieEditListResult {
   edits: MovieEditResponse[];
-  pagination: PaginationMeta;
 }
 
