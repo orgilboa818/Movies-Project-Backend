@@ -1,3 +1,4 @@
+import '../setup';
 import { describe, it, expect, jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import { Movie } from '../../src/models/movie.model';

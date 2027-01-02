@@ -79,12 +79,17 @@ export function validatePaginationQuery(req: Request, res: Response, next: NextF
   const page = pageParam.value === undefined ? 1 : Number(pageParam.value);
   const limit = limitParam.value === undefined ? 20 : Number(limitParam.value);
 
-  if (!Number.isInteger(page) || page < 1) {
+  if (!Number.isSafeInteger(page) || page < 1) {
     res.status(StatusCodes.BAD_REQUEST).json({ error: 'page must be a positive integer' });
     return;
   }
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGINATION_LIMIT) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_PAGINATION_LIMIT) {
     res.status(StatusCodes.BAD_REQUEST).json({ error: `limit must be an integer between 1 and ${MAX_PAGINATION_LIMIT}` });
+    return;
+  }
+
+  if (!Number.isSafeInteger((page - 1) * limit)) {
+    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Pagination offset is too large' });
     return;
   }
 

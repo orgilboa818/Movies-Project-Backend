@@ -1,3 +1,4 @@
+import '../setup';
 import { User } from '../../src/models/user.model';
 import {describe, it, expect} from '@jest/globals';
 

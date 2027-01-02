@@ -4,7 +4,7 @@ import m2s from 'mongoose-to-swagger';
 import { Movie } from '../models/movie.model';
 import { MovieEdit } from '../models/movieEdit.model';
 
-const SERVER_MANAGED_MOVIE_FIELDS = ['_id', 'createdBy', 'createdAt', 'updatedAt'];
+const SERVER_MANAGED_MOVIE_FIELDS = ['_id', 'createdBy', 'createdAt', 'updatedAt', 'ratingSum', 'reviewCount', 'averageRating'];
 
 function omitKeys(obj: Record<string, unknown>, keys: string[]): Record<string, unknown> {
   const copy: Record<string, unknown> = { ...obj };
@@ -16,7 +16,7 @@ function omitKeys(obj: Record<string, unknown>, keys: string[]): Record<string, 
 
 const rawMovie = m2s(Movie, {
   openapi: '3.0',
-  omitFields: ['_id'],
+  omitFields: ['_id', 'ratingSum'],
 });
 
 const movieSchema = {
@@ -24,6 +24,8 @@ const movieSchema = {
   properties: {
     id: { type: 'string' },
     ...rawMovie.properties,
+    reviewCount: { type: "integer", minimum: 0 },
+    averageRating: { type: "number", minimum: 1, maximum: 5, nullable: true },
   },
 };
 
@@ -58,6 +60,28 @@ const movieEditSchema = {
 };
 
 
+const reviewInputProperties = {
+  rating: { type: 'integer', minimum: 1, maximum: 5 },
+  content: { type: 'string', minLength: 1, maxLength: 5000 },
+};
+const movieIdParam = { name: 'id', in: 'path', required: true, schema: { type: 'string' } };
+const reviewIdParam = { name: 'reviewId', in: 'path', required: true, schema: { type: 'string' } };
+const paginationParams = [
+  { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+  { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
+];
+const reviewResponse = {
+  content: { 'application/json': { schema: {
+    type: 'object', properties: { review: { $ref: '#/components/schemas/Review' } },
+  } } },
+};
+const reviewErrors = {
+  '400': { description: 'Invalid input' },
+  '401': { description: 'Missing or invalid access token' },
+  '404': { description: 'Movie or review not found' },
+};
+const ownerErrors = { ...reviewErrors, '403': { description: 'Only the author can modify the review' } };
+
 const swaggerDocument = {
   openapi: '3.0.0',
   info: {
@@ -84,6 +108,17 @@ const swaggerDocument = {
       CreateMovieInput: createMovieSchema,
       UpdateMovieInput: updateMovieSchema,
       MovieEdit: movieEditSchema,
+      Review: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' }, movieId: { type: 'string' },
+          ...reviewInputProperties,
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      CreateReviewInput: { type: 'object', properties: reviewInputProperties, required: ['rating', 'content'] },
+      UpdateReviewInput: { type: 'object', properties: reviewInputProperties, minProperties: 1 },
     },
   },
   paths: {
@@ -91,8 +126,9 @@ const swaggerDocument = {
       get: {
         summary: 'List movies (public)',
         tags: ['Movies'],
-        description: 'Paginated list of all movies (newest first). Only page and limit query params are supported; no filtering is applied.',
+        description: 'Paginated movie list (newest first). Optional text search by title.',
         parameters: [
+          { name: 'search', in: 'query', schema: { type: 'string', minLength: 1, maxLength: 200 }, description: 'Search movie titles' },
           { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
           { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
         ],
@@ -215,6 +251,57 @@ const swaggerDocument = {
           '401': { description: 'Missing or invalid access token' },
           '404': { description: 'Movie not found (including malformed ids)' },
         },
+      },
+      delete: {
+        summary: 'Delete a movie and its reviews (authenticated)', tags: ['Movies'],
+        security: [{ bearerAuth: [] }], parameters: [movieIdParam],
+        responses: {
+          '204': { description: 'Movie deleted' },
+          '401': reviewErrors['401'], '404': reviewErrors['404'],
+        },
+      },
+    },
+    '/movies/{id}/reviews': {
+      get: {
+        summary: 'List reviews (public, anonymous)', tags: ['Reviews'],
+        parameters: [movieIdParam, ...paginationParams],
+        responses: {
+          '200': {
+            description: 'Paginated review list',
+            content: { 'application/json': { schema: {
+              type: 'object', properties: {
+                reviews: { type: 'array', items: { $ref: '#/components/schemas/Review' } },
+                pagination: { type: 'object', properties: {
+                  page: { type: 'integer' }, limit: { type: 'integer' },
+                  total: { type: 'integer' }, totalPages: { type: 'integer' },
+                } },
+              },
+            } } },
+          },
+          '400': reviewErrors['400'], '404': reviewErrors['404'],
+        },
+      },
+      post: {
+        summary: 'Create a review (one per user and movie)', tags: ['Reviews'],
+        parameters: [movieIdParam], security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CreateReviewInput' } } } },
+        responses: {
+          '201': { description: 'Review created', ...reviewResponse },
+          ...reviewErrors, '409': { description: 'User already reviewed this movie' },
+        },
+      },
+    },
+    '/movies/{id}/reviews/{reviewId}': {
+      patch: {
+        summary: 'Update your review', tags: ['Reviews'], security: [{ bearerAuth: [] }],
+        parameters: [movieIdParam, reviewIdParam],
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/UpdateReviewInput' } } } },
+        responses: { '200': { description: 'Review updated', ...reviewResponse }, ...ownerErrors },
+      },
+      delete: {
+        summary: 'Delete your review', tags: ['Reviews'], security: [{ bearerAuth: [] }],
+        parameters: [movieIdParam, reviewIdParam],
+        responses: { '204': { description: 'Review deleted' }, ...ownerErrors },
       },
     },
     '/movies/{id}/edits': {

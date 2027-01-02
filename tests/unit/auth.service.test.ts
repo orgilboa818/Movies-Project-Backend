@@ -1,3 +1,4 @@
+import '../setup';
 import { AuthService } from '../../src/services/auth.service';
 import { User } from '../../src/models/user.model';
 import { describe, it, expect } from '@jest/globals';
