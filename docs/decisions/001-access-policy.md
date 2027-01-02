@@ -1,6 +1,7 @@
 # ADR-001: Authentication and Authorization Policy
 
 ## Context
+
 The assignment leaves several access-control decisions intentionally open. This ADR documents the chosen policy to ensure consistent enforcement across the API.
 
 ## Decision
@@ -14,7 +15,7 @@ The assignment leaves several access-control decisions intentionally open. This 
 - `POST /auth/refresh` — refresh an access token
 
 ### Refresh-token authenticated endpoint
-- `POST /auth/logout` — requires `Authorization: Bearer <refreshToken>` and revokes that refresh token; reuse of a revoked token revokes all active refresh tokens for the user.
+- `POST /auth/logout` — requires `Authorization: Bearer <refreshToken>` and revokes that refresh token; reuse of a revoked token revokes all active refresh tokens for that user.
 
 ### Protected endpoints (JWT `Authorization: Bearer <token>` required)
 - `POST /movies` — **create** a movie — requires authentication
@@ -30,6 +31,10 @@ The assignment leaves several access-control decisions intentionally open. This 
    - **Owner** → allowed to update/delete their own review.
    - **Non-owner** → returns `403 Forbidden`.
 3. Review update validates that `rating` (if supplied) is `1-5` integer and `content` is non-empty.
+4. Public review responses expose `username`, resolved from `Review.authorId -> User._id` at response time.
+   - Existing authors show their current username.
+   - Removed authors show exactly `[deleted]`.
+   - `authorId` remains internal and is not exposed by the API.
 
 ### JWT verification
 - Token is read from `Authorization: Bearer <token>` header.
@@ -46,9 +51,9 @@ The assignment leaves several access-control decisions intentionally open. This 
 - `Review.movieId + authorId` — unique compound index for ownership and duplicate prevention
 
 ## Consequences
-- **Pros**: Clear separation of public/protected; ownership enforced at service layer; indexes support query patterns; policy documented in ADR.
+- **Pros**: Clear separation of public/protected; ownership enforced at service layer; indexes support query patterns; public attribution follows current user state.
 - **Cons**: Requires auth on all write paths; any authenticated user may create/edit/delete movies (no role-based restriction).
 - **Open question**: If the assignment scope evolves to restrict movie creation to specific users, revisit this ADR.
 
 ---
-*Recorded in accordance with AGENTS.md: "Record non-obvious decisions in `docs/decisions/` using a short ADR (context, decision, consequences)."
+*Recorded in accordance with AGENTS.md: "Record non-obvious decisions in `docs/decisions/` using a short ADR (context, decision, consequences)."*

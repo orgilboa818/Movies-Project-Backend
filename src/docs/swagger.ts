@@ -54,7 +54,11 @@ const movieEditSchema = {
   properties: {
     id: { type: 'string' },
     movieId: { type: 'string' },
-    username: { type: 'string' },
+    username: {
+      type: 'string',
+      description: 'The editor\'s current username, or [deleted] if the user was removed.',
+      example: '[deleted]',
+    },
     ...rawMovieEdit.properties,
   },
 };
@@ -112,6 +116,11 @@ const swaggerDocument = {
         type: 'object',
         properties: {
           id: { type: 'string' }, movieId: { type: 'string' },
+          username: {
+            type: 'string',
+            description: "The author's current username, or [deleted] if the user was removed.",
+            example: '[deleted]',
+          },
           ...reviewInputProperties,
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },

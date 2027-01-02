@@ -3,6 +3,7 @@ import { MovieNotFoundError } from "../errors";
 import { IMovie, Movie } from "../models/movie.model";
 import { Review } from "../models/review.model";
 import { MovieEdit } from "../models/movieEdit.model";
+import { User } from "../models/user.model";
 import { MovieEditResponse, MovieResponse } from "../types/apiResponses.types";
 import {
   CreateMovieInput,
@@ -81,7 +82,6 @@ export class MovieService {
     id: string,
     patch: UpdateMovieInput,
     userId: string,
-    username: string,
   ): Promise<MovieResponse> {
     if (!Types.ObjectId.isValid(id)) {
       throw new MovieNotFoundError();
@@ -96,7 +96,6 @@ export class MovieService {
       await new MovieEdit({
         movieId: movie._id,
         userId: new Types.ObjectId(userId),
-        username,
         change: patch,
       }).save({ session });
       return toMovieResponse(movie);
@@ -133,10 +132,19 @@ export class MovieService {
       .limit(pagination.limit)
       .exec();
 
+    const userIds = [...new Set(edits.map((edit) => edit.userId.toString()))];
+    const users = await User.find(
+      { _id: { $in: userIds } },
+      { username: 1 },
+    ).lean().exec();
+    const usernamesById = new Map(
+      users.map((user) => [user._id.toString(), user.username]),
+    );
+
     const editResponses: MovieEditResponse[] = edits.map((edit) => ({
       id: edit._id.toString(),
       movieId: edit.movieId.toString(),
-      username: edit.username,
+      username: usernamesById.get(edit.userId.toString()) ?? "[deleted]",
       change: edit.change as Record<string, unknown>,
       timestamp: edit.timestamp.toISOString(),
     }));

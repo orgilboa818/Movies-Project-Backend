@@ -1,88 +1,57 @@
-import { Request, Response, NextFunction } from 'express';
-import { StatusCodes } from 'http-status-codes';
+import { z } from 'zod';
+import { validateBody } from './validate';
 
-function sendBadRequest(res: Response, error: string): void {
-  res.status(StatusCodes.BAD_REQUEST).json({ error });
-}
+const usernameSchema = z
+  .string({
+    required_error: 'Username must be a non-empty string',
+    invalid_type_error: 'Username must be a non-empty string',
+  })
+  .refine((username) => Boolean(username.trim()), 'Username must be a non-empty string')
+  .refine((username) => username === username.toLowerCase(), 'Username must be lowercase');
 
-function hasValidBody(req: Request, res: Response): boolean {
-  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
-    sendBadRequest(res, 'Request body is required');
-    return false;
-  }
-  return true;
-}
+const registerUsernameSchema = usernameSchema.refine(
+  (username) => username.trim().length >= 3 && username.trim().length <= 50,
+  'Username must be between 3 and 50 characters',
+);
 
-function validateUsername(username: unknown, res: Response, checkLength: boolean): boolean {
-  if (typeof username !== 'string' || !username.trim()) {
-    sendBadRequest(res, 'Username must be a non-empty string');
-    return false;
-  }
+const registerPasswordSchema = z
+  .string({
+    required_error: 'Password must be a non-empty string',
+    invalid_type_error: 'Password must be a non-empty string',
+  })
+  .min(1, 'Password must be a non-empty string')
+  .refine(
+    (password) => password.length >= 6 && password.length <= 128,
+    'Password must be between 6 and 128 characters',
+  );
 
-  if (username !== username.toLowerCase()) {
-    sendBadRequest(res, 'Username must be lowercase');
-    return false;
-  }
+const loginPasswordSchema = z
+  .string({
+    required_error: 'Password must be a non-empty string',
+    invalid_type_error: 'Password must be a non-empty string',
+  })
+  .min(1, 'Password must be a non-empty string');
 
-  if (checkLength) {
-    const trimmedUsername = username.trim();
-    if (trimmedUsername.length < 3 || trimmedUsername.length > 50) {
-      sendBadRequest(res, 'Username must be between 3 and 50 characters');
-      return false;
-    }
-  }
+const registerSchema = z.object({
+  username: registerUsernameSchema,
+  password: registerPasswordSchema,
+});
 
-  return true;
-}
+const loginSchema = z.object({
+  username: usernameSchema,
+  password: loginPasswordSchema,
+});
 
-function validatePassword(password: unknown, res: Response, checkLength: boolean): boolean {
-  if (typeof password !== 'string' || !password) {
-    sendBadRequest(res, 'Password must be a non-empty string');
-    return false;
-  }
+const refreshSchema = z.object({
+  refreshToken: z
+    .string({
+      required_error: 'Refresh token is required',
+      invalid_type_error: 'Refresh token is required',
+    })
+    .refine((refreshToken) => Boolean(refreshToken.trim()), 'Refresh token is required'),
+});
 
-  if (checkLength) {
-    if (password.length < 6 || password.length > 128) {
-      sendBadRequest(res, 'Password must be between 6 and 128 characters');
-      return false;
-    }
-  }
-
-  return true;
-}
-
-export function validateRegister(req: Request, res: Response, next: NextFunction): void {
-  if (!hasValidBody(req, res)) return;
-
-  const { username, password } = req.body;
-
-  if (!validateUsername(username, res, true)) return;
-  if (!validatePassword(password, res, true)) return;
-
-  next();
-}
-
-export function validateLogin(req: Request, res: Response, next: NextFunction): void {
-  if (!hasValidBody(req, res)) return;
-
-  const { username, password } = req.body;
-
-  if (!validateUsername(username, res, false)) return;
-  if (!validatePassword(password, res, false)) return;
-
-  next();
-}
-
-export function validateRefresh(req: Request, res: Response, next: NextFunction): void {
-  if (!hasValidBody(req, res)) return;
-
-  const { refreshToken } = req.body;
-
-  if (typeof refreshToken !== 'string' || !refreshToken.trim()) {
-    sendBadRequest(res, 'Refresh token is required');
-    return;
-  }
-
-  next();
-}
+export const validateRegister = validateBody(registerSchema);
+export const validateLogin = validateBody(loginSchema);
+export const validateRefresh = validateBody(refreshSchema);
 

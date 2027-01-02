@@ -142,32 +142,29 @@ describe('MovieEdit Model Integration Tests', () => {
   async function validMovieEditData() {
     const userId = await createUser('movieeditor');
     const movie = await new Movie(validMovieData(userId)).save();
-    return { movieId: movie._id as Types.ObjectId, userId, username: 'movieeditor' };
+    return { movieId: movie._id as Types.ObjectId, userId };
   }
 
   it('creates and saves a valid edit with a generated ObjectId and default timestamp', async () => {
-    const { movieId, userId, username } = await validMovieEditData();
+    const { movieId, userId } = await validMovieEditData();
     const edit = await new MovieEdit({
       movieId,
       userId,
-      username,
       change: { title: "Dune (Director's Cut)" },
     }).save();
 
     expect(edit._id).toBeInstanceOf(Types.ObjectId);
     expect(edit.movieId).toEqual(movieId);
     expect(edit.userId).toEqual(userId);
-    expect(edit.username).toBe(username);
     expect(edit.change).toEqual({ title: "Dune (Director's Cut)" });
     expect(edit.timestamp).toBeInstanceOf(Date);
   });
 
-  it.each(['movieId', 'userId', 'username', 'change'] as const)('requires %s', async (field) => {
-    const { movieId, userId, username } = await validMovieEditData();
+  it.each(['movieId', 'userId', 'change'] as const)('requires %s', async (field) => {
+    const { movieId, userId } = await validMovieEditData();
     const data: Record<string, unknown> = {
       movieId,
       userId,
-      username,
       change: { title: 'New Title' },
     };
     delete data[field];
@@ -179,12 +176,12 @@ describe('MovieEdit Model Integration Tests', () => {
   });
 
   it('stores multiple edits for one movie, retrievable newest first', async () => {
-    const { movieId, userId, username } = await validMovieEditData();
+    const { movieId, userId } = await validMovieEditData();
     const first = new Date('2024-01-01T00:00:00.000Z');
     const second = new Date('2024-06-01T00:00:00.000Z');
 
-    await new MovieEdit({ movieId, userId, username, change: { title: 'First' }, timestamp: first }).save();
-    await new MovieEdit({ movieId, userId, username, change: { title: 'Second' }, timestamp: second }).save();
+    await new MovieEdit({ movieId, userId, change: { title: 'First' }, timestamp: first }).save();
+    await new MovieEdit({ movieId, userId, change: { title: 'Second' }, timestamp: second }).save();
 
     const edits = await MovieEdit.find({ movieId }).sort({ timestamp: -1 }).exec();
     expect(edits).toHaveLength(2);

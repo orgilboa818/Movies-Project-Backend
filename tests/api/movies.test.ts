@@ -3,6 +3,7 @@ import request from "supertest";
 import app from "../../src/app";
 import { describe, it, expect, jest } from "@jest/globals";
 import { Types } from "mongoose";
+import { User } from "../../src/models/user.model";
 
 const validMovie = {
   title: "Dune",
@@ -341,6 +342,45 @@ describe("Movies API", () => {
         .set("Authorization", `Bearer ${editor.token}`)
         .send({ title: "X" });
       expect(res.status).toBe(404);
+    });
+
+    it("reports [deleted] in edit history after editor user is removed", async () => {
+      const { creator, editor, movieId } = await setupMovie();
+
+      await request(app)
+        .patch(`/api/movies/${movieId}`)
+        .set("Authorization", `Bearer ${editor.token}`)
+        .send({ title: "Dune (Editor Removed Test)" });
+
+      await User.deleteOne({ id: editor.id });
+
+      const editsRes = await request(app).get(`/api/movies/${movieId}/edits`);
+      expect(editsRes.status).toBe(200);
+      expect(editsRes.body.edits).toHaveLength(2);
+      expect(editsRes.body.edits[1].username).toBe("[deleted]");
+      expect(editsRes.body.edits[1].userId).toBeUndefined();
+      expect(editsRes.body.edits[1].change).toMatchObject({
+        title: "Dune (Editor Removed Test)",
+      });
+      expect(editsRes.body.edits[1].timestamp).toBeDefined();
+    });
+
+    it("returns [deleted] in edit history after the editor is removed", async () => {
+      const { editor, movieId } = await setupMovie();
+
+      const patchRes = await request(app)
+        .patch(`/api/movies/${movieId}`)
+        .set("Authorization", `Bearer ${editor.token}`)
+        .send({ title: "Edited before deletion" });
+      expect(patchRes.status).toBe(200);
+
+      await User.findByIdAndDelete(editor.id).exec();
+
+      const editsRes = await request(app).get(`/api/movies/${movieId}/edits`);
+      expect(editsRes.status).toBe(200);
+      expect(editsRes.body.edits).toHaveLength(1);
+      expect(editsRes.body.edits[0].username).toBe("[deleted]");
+      expect(editsRes.body.edits[0].userId).toBeUndefined();
     });
   });
 });

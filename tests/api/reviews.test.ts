@@ -2,16 +2,20 @@ import '../setup';
 import request from 'supertest';
 import app from '../../src/app';
 import { Review } from '../../src/models/review.model';
+import { User } from '../../src/models/user.model';
 import {expect, describe, it} from '@jest/globals';
 
-async function register(username: string): Promise<string> {
+async function register(username: string): Promise<{ token: string; userId: string }> {
   const res = await request(app).post('/api/auth/register').send({ username, password: 'password123' });
   expect(res.status).toBe(201);
-  return res.body.tokens.accessToken as string;
+  return {
+    token: res.body.tokens.accessToken as string,
+    userId: res.body.user.id as string,
+  };
 }
 
 async function setupMovie() {
-  const token = await register('reviewer');
+  const { token } = await register('reviewer');
   const res = await request(app).post('/api/movies').set('Authorization', 'Bearer ' + token).send({
     title: 'Dune', releaseYear: 2021, genre: ['Sci-Fi'], director: 'Denis Villeneuve',
     cast: ['Zendaya'], description: 'A desert planet.',
@@ -30,7 +34,7 @@ describe('Reviews API', () => {
     const first = await request(app).post(url).set('Authorization', 'Bearer ' + token).send({ rating: 5, content: 'Great' });
     expect(first.status).toBe(201);
     expect(first.body.review.authorId).toBeUndefined();
-    const second = await request(app).post(url).set('Authorization', 'Bearer ' + other).send({ rating: 3, content: 'Good' });
+    const second = await request(app).post(url).set('Authorization', 'Bearer ' + other.token).send({ rating: 3, content: 'Good' });
     expect(second.status).toBe(201);
     expect(await movie()).toMatchObject({ reviewCount: 2, averageRating: 4 });
     const reviewUrl = url + '/' + first.body.review.id;
@@ -38,7 +42,7 @@ describe('Reviews API', () => {
     expect(await movie()).toMatchObject({ reviewCount: 2, averageRating: 2 });
     expect((await request(app).delete(reviewUrl).set('Authorization', 'Bearer ' + token)).status).toBe(204);
     expect(await movie()).toMatchObject({ reviewCount: 1, averageRating: 3 });
-    expect((await request(app).delete(url + '/' + second.body.review.id).set('Authorization', 'Bearer ' + other)).status).toBe(204);
+    expect((await request(app).delete(url + '/' + second.body.review.id).set('Authorization', 'Bearer ' + other.token)).status).toBe(204);
     expect(await movie()).toMatchObject({ reviewCount: 0, averageRating: null });
   });
 
@@ -53,14 +57,40 @@ describe('Reviews API', () => {
     expect(first.status).toBe(201);
     expect((await request(app).post(url).set('Authorization', 'Bearer ' + token).send(payload)).status).toBe(409);
     const reviewUrl = url + '/' + first.body.review.id;
-    expect((await request(app).patch(reviewUrl).set('Authorization', 'Bearer ' + other).send({ rating: 1 })).status).toBe(403);
-    expect((await request(app).delete(reviewUrl).set('Authorization', 'Bearer ' + other)).status).toBe(403);
+    expect((await request(app).patch(reviewUrl).set('Authorization', 'Bearer ' + other.token).send({ rating: 1 })).status).toBe(403);
+    expect((await request(app).delete(reviewUrl).set('Authorization', 'Bearer ' + other.token)).status).toBe(403);
     const list = await request(app).get(url + '?page=1&limit=1');
     expect(list.status).toBe(200);
     expect(list.body.pagination.total).toBe(1);
     expect(list.body.reviews).toHaveLength(1);
     expect(list.body.reviews[0].authorId).toBeUndefined();
     expect((await request(app).get('/api/movies/' + id)).body.movie).toMatchObject({ reviewCount: 1, averageRating: 4 });
+  });
+
+  it('shows [deleted] when a review author is removed', async () => {
+    const writer = await register('reviewwriter');
+    const movie = await request(app).post('/api/movies').set('Authorization', 'Bearer ' + writer.token).send({
+      title: 'Arrival', releaseYear: 2016, genre: ['Sci-Fi'], director: 'Denis Villeneuve',
+      cast: ['Amy Adams'], description: 'A linguist investigates alien arrivals.',
+    });
+    expect(movie.status).toBe(201);
+
+    const url = '/api/movies/' + movie.body.movie.id + '/reviews';
+    const created = await request(app).post(url).set('Authorization', 'Bearer ' + writer.token).send({
+      rating: 5,
+      content: 'Excellent',
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.review.username).toBe('reviewwriter');
+    expect(created.body.review.authorId).toBeUndefined();
+
+    await User.findByIdAndDelete(writer.userId);
+
+    const list = await request(app).get(url);
+    expect(list.status).toBe(200);
+    expect(list.body.reviews).toHaveLength(1);
+    expect(list.body.reviews[0].username).toBe('[deleted]');
+    expect(list.body.reviews[0].authorId).toBeUndefined();
   });
 
   it('deletes a movie and its reviews', async () => {

@@ -43,7 +43,6 @@ export class MovieController {
         req.params.id as string,
         req.body as UpdateMovieInput,
         (req.user as { userId: string }).userId,
-        (req.user as { username: string }).username,
       );
       res.status(StatusCodes.OK).json({ message: 'Movie updated successfully', movie });
     } catch (error: unknown) {
