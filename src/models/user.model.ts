@@ -3,6 +3,7 @@ import { Document, Schema, model } from 'mongoose';
 export interface IUser extends Document {
   username: string;
   passwordHash: string;
+  tokens: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -20,6 +21,10 @@ const userSchema = new Schema<IUser>(
     passwordHash: {
       type: String,
       required: true,
+    },
+    tokens: {
+      type: [String],
+      default: [],
     },
   },
   {

@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import { User, IUser } from '../models/user.model';
 import { config } from '../config/env';
 import {
@@ -22,6 +23,15 @@ export interface AuthResult {
   tokens: TokenPair;
 }
 
+export interface TokenInfo {
+  userId: string;
+}
+
+export interface LogoutResult {
+  status: 200 | 403;
+  message: string;
+}
+
 export class AuthService {
   static async register(username: string, password: string): Promise<AuthResult> {
     try {
@@ -40,9 +50,9 @@ export class AuthService {
         passwordHash,
       });
 
-      await user.save();
-
       const tokens = this.generateTokens(user);
+      user.tokens.push(tokens.refreshToken);
+      await user.save();
 
       return {
         user: {
@@ -74,6 +84,8 @@ export class AuthService {
     }
 
     const tokens = this.generateTokens(user);
+    user.tokens.push(tokens.refreshToken);
+    await user.save();
 
     return {
       user: {
@@ -85,26 +97,20 @@ export class AuthService {
   }
 
   static async refreshAccessToken(refreshToken: string): Promise<{ accessToken: string }> {
-    let decoded: unknown;
+    let decoded: TokenInfo;
     try {
-      decoded = jwt.verify(refreshToken, config.jwtRefreshSecret);
+      decoded = jwt.verify(refreshToken, config.jwtRefreshSecret) as TokenInfo;
     } catch {
       throw new InvalidRefreshTokenError();
     }
 
-    if (
-      typeof decoded !== 'object' ||
-      decoded === null ||
-      typeof (decoded as { userId?: unknown }).userId !== 'string'
-    ) {
+    if (typeof decoded !== 'object' || decoded === null || typeof decoded.userId !== 'string') {
       throw new InvalidRefreshTokenError();
     }
 
-    const userId = (decoded as { userId: string }).userId;
-
     try {
-      const user = await User.findById(userId);
-      if (!user) {
+      const user = await User.findById(decoded.userId);
+      if (!user || !user.tokens.includes(refreshToken)) {
         throw new InvalidRefreshTokenError();
       }
 
@@ -118,6 +124,42 @@ export class AuthService {
     }
   }
 
+  static async logout(refreshToken: string): Promise<LogoutResult> {
+    let decoded: TokenInfo;
+    try {
+      decoded = jwt.verify(refreshToken, config.jwtRefreshSecret) as TokenInfo;
+    } catch (error: unknown) {
+      return {
+        status: 403,
+        message: error instanceof Error ? error.message : 'invalid request',
+      };
+    }
+
+    if (typeof decoded !== 'object' || decoded === null || typeof decoded.userId !== 'string') {
+      return { status: 403, message: 'invalid request' };
+    }
+
+    if (!mongoose.isValidObjectId(decoded.userId)) {
+      return { status: 403, message: 'invalid request' };
+    }
+
+    const user = await User.findById(decoded.userId);
+    if (!user) {
+      return { status: 403, message: 'invalid request' };
+    }
+
+    const tokenIndex = user.tokens.indexOf(refreshToken);
+    if (tokenIndex === -1) {
+      user.tokens = [];
+      await user.save();
+      return { status: 403, message: 'invalid request' };
+    }
+
+    user.tokens.splice(tokenIndex, 1);
+    await user.save();
+    return { status: 200, message: 'Logout successful' };
+  }
+
   private static generateTokens(user: IUser): TokenPair {
     const accessToken = jwt.sign(
       { userId: user._id.toString(), username: user.username },
@@ -126,7 +168,7 @@ export class AuthService {
     );
 
     const refreshToken = jwt.sign(
-      { userId: user._id.toString() },
+      { userId: user._id.toString(), jti: crypto.randomUUID() },
       config.jwtRefreshSecret,
       { expiresIn: config.jwtRefreshExpiry as jwt.SignOptions['expiresIn'] }
     );
@@ -134,4 +176,3 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 }
-

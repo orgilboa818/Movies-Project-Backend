@@ -417,6 +417,27 @@ const swaggerDocument = {
         },
       },
     },
+    '/auth/logout': {
+      post: {
+        summary: 'Logout and revoke a refresh token',
+        description: 'Provide the refresh token in the Authorization header using the Bearer scheme. Reusing an already-revoked token revokes all active refresh tokens for that user.',
+        tags: ['Auth'],
+        parameters: [
+          {
+            name: 'Authorization',
+            in: 'header',
+            required: true,
+            schema: { type: 'string' },
+            example: 'Bearer jwt_refresh_token',
+          },
+        ],
+        responses: {
+          '200': { description: 'Logout successful; the supplied refresh token was revoked' },
+          '401': { description: 'Authorization header is missing or malformed' },
+          '403': { description: 'Refresh token is invalid, unknown, or has already been revoked' },
+        },
+      },
+    },
   },
 };
 

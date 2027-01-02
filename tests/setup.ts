@@ -6,6 +6,7 @@ import { Movie } from '../src/models/movie.model';
 import { MovieEdit } from '../src/models/movieEdit.model';
 import { Review } from '../src/models/review.model';
 import { User } from '../src/models/user.model';
+import {afterAll, afterEach, beforeAll} from '@jest/globals';
 
 // Pin the mongod binary version instead of taking the library default.
 // The default resolved by mongodb-memory-server@12 (8.3.16) does not start

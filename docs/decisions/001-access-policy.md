@@ -13,6 +13,9 @@ The assignment leaves several access-control decisions intentionally open. This 
 - `POST /auth/login` — authenticate and receive JWT
 - `POST /auth/refresh` — refresh an access token
 
+### Refresh-token authenticated endpoint
+- `POST /auth/logout` — requires `Authorization: Bearer <refreshToken>` and revokes that refresh token; reuse of a revoked token revokes all active refresh tokens for the user.
+
 ### Protected endpoints (JWT `Authorization: Bearer <token>` required)
 - `POST /movies` — **create** a movie — requires authentication
 - `PATCH /movies/:id` — **edit** a movie — requires authentication
@@ -34,6 +37,7 @@ The assignment leaves several access-control decisions intentionally open. This 
 - If verification fails → `401 Unauthorized`.
 - Decoded claims are typed as `AuthPayload: { userId: string; username: string }`.
 - **Never** trust `userId` or any other identity claim supplied in request body for authorization.
+- Refresh tokens are persisted per user and checked during refresh. Logout revokes refresh-token access; already-issued access tokens remain valid until expiry.
 
 ### Database indexes
 - `User.username` — unique (enforced by MongoDB index)
