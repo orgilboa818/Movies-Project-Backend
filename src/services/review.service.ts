@@ -5,7 +5,7 @@ import { IMovie, Movie } from '../models/movie.model';
 import { IReview, Review } from '../models/review.model';
 import { ReviewResponse } from '../types/apiResponses.types';
 import { PaginationMeta } from '../types/pagination.types';
-import { nextRating } from './rating';
+import { nextRating } from './rating.service';
 
 export interface CreateReviewInput {
   rating: number;

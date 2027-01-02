@@ -2,6 +2,7 @@ import '../setup';
 import request from 'supertest';
 import app from '../../src/app';
 import { Review } from '../../src/models/review.model';
+import {expect, describe, it} from '@jest/globals';
 
 async function register(username: string): Promise<string> {
   const res = await request(app).post('/api/auth/register').send({ username, password: 'password123' });
