@@ -1,0 +1,2 @@
+GitHub connector write access verification.
+This file is for testing only and should not be merged.
