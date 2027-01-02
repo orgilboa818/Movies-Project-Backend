@@ -54,7 +54,11 @@ const movieEditSchema = {
   properties: {
     id: { type: 'string' },
     movieId: { type: 'string' },
-    username: { type: 'string' },
+    username: {
+      type: 'string',
+      description: 'The editor\'s current username, or [deleted] if the user was removed.',
+      example: '[deleted]',
+    },
     ...rawMovieEdit.properties,
   },
 };
@@ -66,10 +70,6 @@ const reviewInputProperties = {
 };
 const movieIdParam = { name: 'id', in: 'path', required: true, schema: { type: 'string' } };
 const reviewIdParam = { name: 'reviewId', in: 'path', required: true, schema: { type: 'string' } };
-const paginationParams = [
-  { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
-  { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
-];
 const reviewResponse = {
   content: { 'application/json': { schema: {
     type: 'object', properties: { review: { $ref: '#/components/schemas/Review' } },
@@ -112,6 +112,11 @@ const swaggerDocument = {
         type: 'object',
         properties: {
           id: { type: 'string' }, movieId: { type: 'string' },
+          username: {
+            type: 'string',
+            description: "The author's current username, or [deleted] if the user was removed.",
+            example: '[deleted]',
+          },
           ...reviewInputProperties,
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
@@ -126,36 +131,25 @@ const swaggerDocument = {
       get: {
         summary: 'List movies (public)',
         tags: ['Movies'],
-        description: 'Paginated movie list (newest first). Optional text search by title.',
+        description: 'Returns all movies, newest first. Optional text search by title. Legacy page and limit query parameters are ignored.',
         parameters: [
           { name: 'search', in: 'query', schema: { type: 'string', minLength: 1, maxLength: 200 }, description: 'Search movie titles' },
-          { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
-          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
         ],
         responses: {
           '200': {
-            description: 'Paginated movie list',
+            description: 'Movie list',
             content: {
               'application/json': {
                 schema: {
                   type: 'object',
                   properties: {
                     movies: { type: 'array', items: { $ref: '#/components/schemas/Movie' } },
-                    pagination: {
-                      type: 'object',
-                      properties: {
-                        page: { type: 'integer', example: 1 },
-                        limit: { type: 'integer', example: 20 },
-                        total: { type: 'integer', example: 42 },
-                        totalPages: { type: 'integer', example: 3 },
-                      },
-                    },
                   },
                 },
               },
             },
           },
-          '400': { description: 'Invalid pagination parameters' },
+          '400': { description: 'Invalid search query' },
         },
       },
       post: {
@@ -264,21 +258,18 @@ const swaggerDocument = {
     '/movies/{id}/reviews': {
       get: {
         summary: 'List reviews (public, anonymous)', tags: ['Reviews'],
-        parameters: [movieIdParam, ...paginationParams],
+        description: 'Returns all reviews for the movie, newest first. Legacy page and limit query parameters are ignored.',
+        parameters: [movieIdParam],
         responses: {
           '200': {
-            description: 'Paginated review list',
+            description: 'Review list',
             content: { 'application/json': { schema: {
               type: 'object', properties: {
                 reviews: { type: 'array', items: { $ref: '#/components/schemas/Review' } },
-                pagination: { type: 'object', properties: {
-                  page: { type: 'integer' }, limit: { type: 'integer' },
-                  total: { type: 'integer' }, totalPages: { type: 'integer' },
-                } },
               },
             } } },
           },
-          '400': reviewErrors['400'], '404': reviewErrors['404'],
+          '404': reviewErrors['404'],
         },
       },
       post: {
@@ -308,29 +299,19 @@ const swaggerDocument = {
       get: {
         summary: 'Get movie edit history (public)',
         tags: ['Movies'],
+        description: 'Returns all movie edits, newest first. Legacy page and limit query parameters are ignored.',
         parameters: [
           { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: 'Movie id' },
-          { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
-          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
         ],
         responses: {
           '200': {
-            description: 'Paginated edit history (newest first)',
+            description: 'Movie edit history',
             content: {
               'application/json': {
                 schema: {
                   type: 'object',
                   properties: {
                     edits: { type: 'array', items: { $ref: '#/components/schemas/MovieEdit' } },
-                    pagination: {
-                      type: 'object',
-                      properties: {
-                        page: { type: 'integer', example: 1 },
-                        limit: { type: 'integer', example: 20 },
-                        total: { type: 'integer', example: 5 },
-                        totalPages: { type: 'integer', example: 1 },
-                      },
-                    },
                   },
                 },
               },
@@ -414,6 +395,27 @@ const swaggerDocument = {
           '200': { description: 'Token refreshed successfully' },
           '400': { description: 'Validation error' },
           '401': { description: 'Invalid or expired refresh token' },
+        },
+      },
+    },
+    '/auth/logout': {
+      post: {
+        summary: 'Logout and revoke a refresh token',
+        description: 'Provide the refresh token in the Authorization header using the Bearer scheme. Reusing an already-revoked token revokes all active refresh tokens for that user.',
+        tags: ['Auth'],
+        parameters: [
+          {
+            name: 'Authorization',
+            in: 'header',
+            required: true,
+            schema: { type: 'string' },
+            example: 'Bearer jwt_refresh_token',
+          },
+        ],
+        responses: {
+          '200': { description: 'Logout successful; the supplied refresh token was revoked' },
+          '401': { description: 'Authorization header is missing or malformed' },
+          '403': { description: 'Refresh token is invalid, unknown, or has already been revoked' },
         },
       },
     },

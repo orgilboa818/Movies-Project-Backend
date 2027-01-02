@@ -62,36 +62,3 @@ export function singleQueryString(value: unknown): { ok: true; value: string | u
   return { ok: false };
 }
 
-const MAX_PAGINATION_LIMIT = 100;
-
-/**
- * Validates optional `page` and `limit` pagination query parameters.
- */
-export function validatePaginationQuery(req: Request, res: Response, next: NextFunction): void {
-  const pageParam = singleQueryString(req.query.page);
-  const limitParam = singleQueryString(req.query.limit);
-
-  if (!pageParam.ok || !limitParam.ok) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Duplicate query parameters are not allowed' });
-    return;
-  }
-
-  const page = pageParam.value === undefined ? 1 : Number(pageParam.value);
-  const limit = limitParam.value === undefined ? 20 : Number(limitParam.value);
-
-  if (!Number.isSafeInteger(page) || page < 1) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'page must be a positive integer' });
-    return;
-  }
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_PAGINATION_LIMIT) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: `limit must be an integer between 1 and ${MAX_PAGINATION_LIMIT}` });
-    return;
-  }
-
-  if (!Number.isSafeInteger((page - 1) * limit)) {
-    res.status(StatusCodes.BAD_REQUEST).json({ error: 'Pagination offset is too large' });
-    return;
-  }
-
-  next();
-}

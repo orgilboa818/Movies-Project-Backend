@@ -3,9 +3,9 @@ import { StatusCodes } from 'http-status-codes';
 import { AppError, MovieNotFoundError } from '../errors';
 import { IMovie, Movie } from '../models/movie.model';
 import { IReview, Review } from '../models/review.model';
+import { User } from '../models/user.model';
 import { ReviewResponse } from '../types/apiResponses.types';
-import { PaginationMeta } from '../types/pagination.types';
-import { nextRating } from './rating';
+import { nextRating } from './rating.service';
 
 export interface CreateReviewInput {
   rating: number;
@@ -14,10 +14,16 @@ export interface CreateReviewInput {
 
 export type UpdateReviewInput = Partial<CreateReviewInput>;
 
-function toReviewResponse(review: IReview): ReviewResponse {
+async function resolveUsername(authorId: Types.ObjectId): Promise<string> {
+  const user = await User.findById(authorId).select({ username: 1 }).lean().exec();
+  return user?.username ?? '[deleted]';
+}
+
+async function toReviewResponse(review: IReview): Promise<ReviewResponse> {
   return {
     id: review._id.toString(),
     movieId: review.movieId.toString(),
+    username: await resolveUsername(review.authorId),
     rating: review.rating,
     content: review.content,
     createdAt: review.createdAt.toISOString(),
@@ -48,15 +54,31 @@ async function updateRating(movie: IMovie, ratingDelta: number, countDelta: numb
 }
 
 export class ReviewService {
-  static async list(movieId: string, pagination: Pick<PaginationMeta, 'page' | 'limit'>) {
+  static async list(movieId: string) {
     await findMovie(movieId);
     const query = { movieId };
-    const total = await Review.countDocuments(query);
     const reviews = await Review.find(query).sort({ createdAt: -1, _id: -1 })
-      .skip((pagination.page - 1) * pagination.limit).limit(pagination.limit).exec();
+      .exec();
+
+    const authorIds = [...new Set(reviews.map((review) => review.authorId.toString()))];
+    const users = await User.find(
+      { _id: { $in: authorIds } },
+      { username: 1 },
+    ).lean().exec();
+    const usernamesById = new Map(
+      users.map((user) => [user._id.toString(), user.username]),
+    );
+
     return {
-      reviews: reviews.map(toReviewResponse),
-      pagination: { ...pagination, total, totalPages: Math.ceil(total / pagination.limit) },
+      reviews: reviews.map((review) => ({
+        id: review._id.toString(),
+        movieId: review.movieId.toString(),
+        username: usernamesById.get(review.authorId.toString()) ?? '[deleted]',
+        rating: review.rating,
+        content: review.content,
+        createdAt: review.createdAt.toISOString(),
+        updatedAt: review.updatedAt.toISOString(),
+      })),
     };
   }
 

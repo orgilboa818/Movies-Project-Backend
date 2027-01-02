@@ -4,6 +4,7 @@ import app from '../../src/app';
 import { describe, it, expect } from '@jest/globals';
 import jwt from 'jsonwebtoken';
 import { config } from '../../src/config/env';
+import { User } from '../../src/models/user.model';
 
 describe("Auth API & Middleware Endpoints", () => {
   const testUser = {
@@ -100,6 +101,91 @@ describe("Auth API & Middleware Endpoints", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.accessToken).toBeDefined();
+  });
+
+  it('should return 401 when logout has no Authorization header', async () => {
+    const res = await request(app).post('/api/auth/logout');
+
+    expect(res.status).toBe(401);
+  });
+
+  it('should return 403 when logout receives an invalid refresh token', async () => {
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', 'Bearer malformed.token');
+
+    expect(res.status).toBe(403);
+  });
+
+  it('should return invalid request when the refresh token user does not exist', async () => {
+    const refreshToken = jwt.sign(
+      { userId: '507f1f77bcf86cd799439011' },
+      config.jwtRefreshSecret,
+    );
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${refreshToken}`);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe('invalid request');
+  });
+
+  it('should revoke only the supplied refresh token on logout', async () => {
+    const registration = await request(app)
+      .post('/api/auth/register')
+      .send({ username: 'logoutuser', password: 'password123' });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'logoutuser', password: 'password123' });
+    const refreshToken = registration.body.tokens.refreshToken as string;
+    const otherRefreshToken = login.body.tokens.refreshToken as string;
+    expect(otherRefreshToken).not.toBe(refreshToken);
+
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${refreshToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('Logout successful');
+
+    const user = await User.findById(registration.body.user.id);
+    expect(user?.tokens).not.toContain(refreshToken);
+    expect(user?.tokens).toContain(login.body.tokens.refreshToken);
+
+    const refreshRes = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken });
+    expect(refreshRes.status).toBe(401);
+  });
+
+  it('should clear all active tokens when a revoked refresh token is reused', async () => {
+    const registration = await request(app)
+      .post('/api/auth/register')
+      .send({ username: 'tokenreuseuser', password: 'password123' });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'tokenreuseuser', password: 'password123' });
+    const refreshToken = registration.body.tokens.refreshToken as string;
+    const otherRefreshToken = login.body.tokens.refreshToken as string;
+    expect(otherRefreshToken).not.toBe(refreshToken);
+
+    const firstLogout = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${refreshToken}`);
+    expect(firstLogout.status).toBe(200);
+    const userAfterLogout = await User.findById(registration.body.user.id);
+    expect(userAfterLogout?.tokens).toEqual([otherRefreshToken]);
+
+    const reuse = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${refreshToken}`);
+
+    expect(reuse.status).toBe(403);
+    expect(reuse.body.error).toBe('invalid request');
+
+    const user = await User.findById(registration.body.user.id);
+    expect(user?.tokens).toEqual([]);
   });
 
   it("should return 401 on invalid or expired refresh token", async () => {

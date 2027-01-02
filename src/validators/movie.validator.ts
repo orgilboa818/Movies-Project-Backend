@@ -1,6 +1,7 @@
 import { RequestHandler } from 'express';
 import { z } from 'zod';
 import { singleQueryString, validateBody } from './validate';
+import { nonEmptyString, nonEmptyStringArray } from './string.schemas';
 
 // Mirrors the constraints in movie.model.ts — validation at the API boundary
 // gives a clean 400 instead of leaking a Mongoose ValidationError.
@@ -10,34 +11,6 @@ const GENRE_MAX = 50;
 const DIRECTOR_MAX = 200;
 const CAST_MEMBER_MAX = 200;
 const DESCRIPTION_MAX = 5000;
-
-function nonEmptyString(label: string, max: number) {
-  return z
-    .string({
-      required_error: `${label} is required and must be a non-empty string`,
-      invalid_type_error: `${label} must be a non-empty string`,
-    })
-    .trim()
-    .min(1, `${label} must be a non-empty string`)
-    .max(max, `${label} must be at most ${max} characters`);
-}
-
-function nonEmptyStringArray(label: string, maxItemLength: number) {
-  const itemError = `${label} must contain at least 1 non-empty string(s) (max ${maxItemLength} characters each)`;
-  return z
-    .array(
-      z
-        .string({ invalid_type_error: itemError })
-        .trim()
-        .min(1, itemError)
-        .max(maxItemLength, itemError),
-      {
-        required_error: `${label} is required and must be a non-empty array of strings`,
-        invalid_type_error: itemError,
-      },
-    )
-    .min(1, itemError);
-}
 
 const createMovieSchema = z.object({
   title: nonEmptyString('title', TITLE_MAX),

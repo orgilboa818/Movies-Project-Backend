@@ -25,6 +25,7 @@ export interface MovieEditResponse {
 export interface ReviewResponse {
   id: string;
   movieId: string;
+  username: string;
   rating: number;
   content: string;
   createdAt: string;

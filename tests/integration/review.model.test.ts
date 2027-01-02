@@ -1,6 +1,7 @@
 import '../setup';
 import { Types } from 'mongoose';
 import { Review } from '../../src/models/review.model';
+import {expect, describe, it} from '@jest/globals';
 
 describe('Review model', () => {
   const movieId = new Types.ObjectId();

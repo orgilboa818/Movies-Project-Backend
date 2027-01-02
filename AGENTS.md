@@ -50,7 +50,7 @@ Controllers must not contain database workflows. Services must not depend on Exp
 8. Handle missing resources and duplicate/conflicting data with appropriate HTTP status codes.
 9. Add indexes based on actual query patterns. Do not store unbounded review arrays inside movie documents.
 10. Calculate average rating and review count correctly after review create/update/delete. Avoid stale duplicated aggregates unless a deliberate strategy is documented and tested.
-11. Use pagination for potentially large collection endpoints.
+11. Add pagination only when required by the API contract; document any intentionally unbounded collection endpoints.
 12. Keep Swagger synchronized with actual API behavior.
 13. Prefer simple, focused modules and avoid unnecessary dependencies.
 14. Do not add a dependency without explaining why.
